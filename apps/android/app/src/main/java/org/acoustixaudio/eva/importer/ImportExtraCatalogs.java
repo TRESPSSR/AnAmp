@@ -285,6 +285,20 @@ public final class ImportExtraCatalogs {
         return album.find() ? album.group(1) : "";
     }
 
+    public static List<ImportTrack> searchYandexTracks(String query) throws Exception {
+        String address = "https://api.music.yandex.net/search?type=track&page=0&text="
+            + URLEncoder.encode(query, "UTF-8");
+        JSONObject result = new JSONObject(ImportCatalog.get(address)).getJSONObject("result");
+        JSONObject tracks = result.optJSONObject("tracks");
+        JSONArray rows = tracks == null ? null : tracks.optJSONArray("results");
+        List<ImportTrack> out = new ArrayList<>();
+        for (int i = 0; rows != null && i < rows.length(); i++) {
+            ImportTrack row = yandexTrack(rows.optJSONObject(i), "", "", "");
+            if (row != null) out.add(row);
+        }
+        return out;
+    }
+
     private static ImportTrack yandexTrack(JSONObject tr, String fallbackAlbum, String fallbackArtist, String fallbackAlbumId) {
         if (tr == null) return null;
         String title = tr.optString("title", "").trim();

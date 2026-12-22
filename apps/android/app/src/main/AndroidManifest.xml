@@ -107,9 +107,6 @@
           every zip. See SkinImportActivity for why this is not MainActivity.
         -->
         <activity
-            android:name="org.acoustixaudio.eva.importer.CatalogPlayerActivity"
-            android:exported="false" />
-        <activity
             android:name="org.acoustixaudio.eva.importer.ImportActivity"
             android:exported="false"
             android:theme="@style/Theme.Eva.Imports"

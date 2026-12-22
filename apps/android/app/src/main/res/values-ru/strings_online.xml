@@ -1,0 +1,19 @@
+<resources>
+    <string name="online_guest">Гостевой доступ. Плеер должен оставаться на экране. Сервис может включить рекламу, дать только фрагмент или запросить подписку.</string>
+    <string name="online_original">В сервис</string>
+    <string name="online_hide">Свернуть</string>
+    <string name="online_webview">Для плеера нужен Android System WebView.</string>
+    <string name="online_blocked">Трек не запустился. Попробуйте открыть его в сервисе.</string>
+    <string name="online_hint">Найдите песню или вставьте ссылку на открытый альбом или плейлист. Нажмите на трек для воспроизведения или на + для добавления в очередь.</string>
+    <string name="online_added">Добавлено в очередь · %1$d</string>
+    <string name="online_empty">Нет подходящих треков. Попробуйте другое название или ссылку.</string>
+    <string name="online_link">Вставьте HTTPS-ссылку выбранного сервиса.</string>
+    <string name="online_failure">Не удалось загрузить треки. Проверьте подключение или попробуйте другую ссылку.</string>
+    <string name="online_close">Закрыть</string>
+    <string name="online_search">Песня, артист или ссылка</string>
+    <string name="online_find">Найти</string>
+    <string name="online_queue">Очередь · %1$d</string>
+    <string name="online_all">+ Все · %1$d</string>
+    <string name="online_queue_empty">Очередь пуста.</string>
+    <string name="online_widget">Пуск и пауза — в плеере Яндекса. Следующий трек выбирается вручную.</string>
+</resources>

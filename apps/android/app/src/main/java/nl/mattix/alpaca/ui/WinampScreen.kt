@@ -205,7 +205,7 @@ internal fun WinampScreen(
             onFloatingChanged(true)
         }
     }
-    val covered = here != null && here != Screen.PLAYER
+    val covered = (here != null && here != Screen.PLAYER) || nl.mattix.alpaca.state.OnlineMusic.catalog != null
     SideEffect { vm.state.playerCovered = covered }
     if (vm.state.playlistTabsOpen) PlaylistTabsDialog(vm)
     Box(Modifier.fillMaxSize()) {
@@ -256,6 +256,7 @@ internal fun WinampScreen(
             // the player itself is drawn under the nav host, not as a destination: see above
             composable(Screen.PLAYER) {}
         }
+        OnlineMusicWindow()
     }
 }
 

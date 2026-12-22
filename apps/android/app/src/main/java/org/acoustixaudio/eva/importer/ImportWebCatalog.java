@@ -66,6 +66,19 @@ public final class ImportWebCatalog {
         if(plan.tracks.isEmpty())throw new IOException("YouTube did not expose this playlist. Private playlists need an exported tracklist.");plan.note="Public YouTube tracklist · video titles may need editing. Private or removed videos can be absent."+(continuation.isEmpty()?"":" Some pages were not exposed; use an export for the complete list.");return plan;
     }
 
+    public static List<ImportTrack> searchYoutubeMusic(String query) throws Exception {
+        JSONObject body = new JSONObject()
+            .put("context", new JSONObject().put("client", new JSONObject()
+                .put("clientName", "WEB_REMIX").put("clientVersion", YTM_VERSION).put("hl", "en")))
+            .put("query", query)
+            .put("params", "EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D"); // Songs
+        JSONObject result = new JSONObject(postYoutubeMusic(
+            "https://music.youtube.com/youtubei/v1/search?prettyPrint=false", body));
+        List<ImportTrack> rows = new ArrayList<>();
+        appendYoutubeMusicItems(result.getJSONObject("contents"), rows, "", "");
+        return rows;
+    }
+
     private static ImportCatalog.Plan youtubeMusicBrowse(String browseId, String source) throws Exception {
         JSONObject body = new JSONObject()
             .put("context", new JSONObject().put("client", new JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", YTM_VERSION).put("hl", "en")))
@@ -224,6 +237,14 @@ public final class ImportWebCatalog {
             if (fixed != null && fixed.length() > 0) {
                 JSONObject fc0 = fixed.optJSONObject(0) != null ? fixed.optJSONObject(0).optJSONObject("musicResponsiveListItemFixedColumnRenderer") : null;
                 if (fc0 != null) dur = ImportTrack.duration(text(fc0.opt("text")));
+            }
+            if (dur == 0 && flex.length() > 1) {
+                JSONObject meta = flex.optJSONObject(1);
+                JSONObject col = meta == null ? null : meta.optJSONObject("musicResponsiveListItemFlexColumnRenderer");
+                if (col != null) {
+                    Matcher length = Pattern.compile("(?:^|•\\s*)((?:\\d+:){1,2}\\d{2})\\s*$").matcher(text(col.opt("text")));
+                    if (length.find()) dur = ImportTrack.duration(length.group(1));
+                }
             }
             String vid = "";
             JSONObject pid = item.optJSONObject("playlistItemData");

@@ -36,6 +36,7 @@ class AlpacaApp : Application() {
         if (Build.VERSION.SDK_INT >= 28 && getProcessName() == "$packageName:imports") return
         PackSources.attach(this)
         BuiltinSourceRegistry.attach(this)
+        BuiltinSourceRegistry.attachCatalogs()
         ClassicBase.attach(this)
         Media3PlaybackHost.wake = { PlaybackRoot.backend(it) }
         thread(name = "wal-gate") {

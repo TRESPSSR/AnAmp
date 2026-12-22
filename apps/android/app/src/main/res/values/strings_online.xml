@@ -1,0 +1,19 @@
+<resources>
+    <string name="online_guest">Guest access. Playback requires a visible player. The service may show ads, previews or require a subscription.</string>
+    <string name="online_original">Open in service</string>
+    <string name="online_hide">Hide</string>
+    <string name="online_webview">Install Android System WebView to open the player.</string>
+    <string name="online_blocked">Playback unavailable here. Try opening this track in the service.</string>
+    <string name="online_hint">Find a song or paste a public album or playlist link. Tap a song to play it or + to add it to your queue.</string>
+    <string name="online_added">Added to queue · %1$d</string>
+    <string name="online_empty">No playable entries found. Try a different title or link.</string>
+    <string name="online_link">Paste an HTTPS link for the selected service.</string>
+    <string name="online_failure">Could not load tracks. Check the connection or try another link.</string>
+    <string name="online_close">Close</string>
+    <string name="online_search">Song, artist or link</string>
+    <string name="online_find">Find</string>
+    <string name="online_queue">Queue · %1$d</string>
+    <string name="online_all">+ Add all · %1$d</string>
+    <string name="online_queue_empty">The queue is empty.</string>
+    <string name="online_widget">Use the Yandex player to play or pause. Choose the next track manually.</string>
+</resources>

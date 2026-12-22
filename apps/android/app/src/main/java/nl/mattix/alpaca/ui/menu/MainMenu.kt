@@ -3,6 +3,8 @@
 package nl.mattix.alpaca.ui.menu
 
 import nl.mattix.alpaca.R
+import nl.mattix.alpaca.state.OnlineMusic
+import nl.mattix.alpaca.state.OnlineService
 import nl.mattix.alpaca.state.AmpMenu
 import nl.mattix.alpaca.state.AmpMenuItem
 import nl.mattix.alpaca.state.MenuAnchor
@@ -102,6 +104,12 @@ internal fun mainMenu(
                 }
             },
             AmpMenuItem.Divider,
+            AmpMenuItem.Action(OnlineService.YANDEX.label, needsTheApp = true) {
+                OnlineMusic.open(OnlineService.YANDEX)
+            },
+            AmpMenuItem.Action(OnlineService.YOUTUBE.label, needsTheApp = true) {
+                OnlineMusic.open(OnlineService.YOUTUBE)
+            },
             AmpMenuItem.Action(vm.words.get(R.string.anamp_import), needsTheApp = true, onClick = onImportMusic),
             AmpMenuItem.Action(vm.words.get(R.string.anamp_playlists), needsTheApp = true) { vm.state.playlistTabsOpen = true },
             AmpMenuItem.Submenu(vm.words.get(R.string.anamp_profiles), vm.anampProfiles.items(), needsTheApp = true),

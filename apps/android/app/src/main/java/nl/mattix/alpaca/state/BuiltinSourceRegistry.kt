@@ -41,7 +41,11 @@ object BuiltinSourceRegistry {
         }
 
     /** Every source beyond the phone: installed packs followed by added built-in sources. */
-    fun allExtras(): List<ExtraSource> = PackSources.found + added
+    fun allExtras(): List<ExtraSource> = (PackSources.found + added + catalogs).distinctBy { it.source }
+
+    private var catalogs by mutableStateOf(emptyList<OnlineSource>())
+
+    fun attachCatalogs() { catalogs = OnlineMusic.sources }
 
     /**
      * Attaches to the application context and restores any built-in sources the listener added
@@ -107,6 +111,7 @@ object BuiltinSourceRegistry {
         added.forEach(BuiltinExtraSource::close)
         added = emptyList()
         available = emptyList()
+        catalogs = emptyList()
         app = null
     }
 

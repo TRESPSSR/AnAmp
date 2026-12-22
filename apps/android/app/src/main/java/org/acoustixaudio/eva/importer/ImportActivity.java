@@ -24,6 +24,7 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 import org.acoustixaudio.eva.ClassicUi;
 import org.acoustixaudio.eva.LocaleHelper;
 import nl.mattix.alpaca.MainActivity;
+import nl.mattix.alpaca.state.OnlineMusic;
 import nl.mattix.alpaca.R;
 import org.json.*;
 import java.io.*;
@@ -683,8 +684,8 @@ public final class ImportActivity extends AppCompatActivity {
             meta.addView(sub,new LinearLayout.LayoutParams(0,-2,1f));
             col.addView(meta);
             row.addView(col,new LinearLayout.LayoutParams(0,-2,1f));
-            if (CatalogPlayerActivity.supports(t.sourceId)) {
-                MaterialButton play = button("▶", () -> CatalogPlayerActivity.open(this, t));
+            if (OnlineMusic.supports(t.sourceId)) {
+                MaterialButton play = button("▶", () -> OnlineMusic.openImported(this, t));
                 play.setContentDescription(getString(R.string.anamp_provider_play));
                 row.addView(play, new LinearLayout.LayoutParams(dp(48), dp(48)));
             }
@@ -1064,7 +1065,7 @@ public final class ImportActivity extends AppCompatActivity {
         String providerPlay = getString(R.string.anamp_provider_play);
         String scFallbackLabel="☁ "+tr("Search SoundCloud","Найти на SoundCloud","Buscar en SoundCloud");
         List<String> options=new ArrayList<>();
-        if (CatalogPlayerActivity.supports(t.sourceId)) options.add(providerPlay);
+        if (OnlineMusic.supports(t.sourceId)) options.add(providerPlay);
         options.add(selectedIds.contains(t.id)?tr("Deselect track","Снять выделение","Deseleccionar"):tr("Select track ☑","Выбрать трек ☑","Seleccionar ☑"));
         if(!t.ready())options.add(scFallbackLabel);
         if(!t.candidates.equals("[]"))options.add(tr("Choose / change Soulseek match","Выбрать / сменить источник Soulseek","Elegir / cambiar fuente Soulseek"));
@@ -1078,7 +1079,7 @@ public final class ImportActivity extends AppCompatActivity {
         options.add(tr("Remove from search list","Удалить из списка","Eliminar de la lista"));
         winampMenu(t.title,options.toArray(new String[0]),i->{
             String action=options.get(i);
-            if (action.equals(providerPlay)) CatalogPlayerActivity.open(this, t);
+            if (action.equals(providerPlay)) OnlineMusic.openImported(this, t);
             else if(action.equals(tr("Select track ☑","Выбрать трек ☑","Seleccionar ☑"))||action.equals(tr("Deselect track","Снять выделение","Deseleccionar")))toggleSelect(t.id);
             else if(action.equals(scFallbackLabel)){searchSoundCloudForTrack(t);}
             else if(action.startsWith("Choose /")||action.startsWith("Выбрать /")||action.startsWith("Elegir /"))review(t,0);
