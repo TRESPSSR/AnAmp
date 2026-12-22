@@ -33,6 +33,10 @@ import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Tune
+import org.acoustixaudio.eva.importer.ImportActivity
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -135,6 +139,10 @@ fun PreferencesScreen(
         onClose = onClose,
         sections =
             PrefsSections(
+                playlists = { PlaylistCollection(vm, onClose) },
+                profiles = { ProfilePage(vm, onClose) },
+                onImport = { ImportActivity.open(context) },
+                display = { DisplayRows(vm) },
                 visualizer = visualizerPrefsOf(vm, onManagePresets = { vm.state.presetManagerRequested = true }),
                 peaks = { vm.audioTap?.peaks ?: nl.mattix.alpaca.core.playback.PeakReading.NONE },
                 overlay =
@@ -258,9 +266,14 @@ internal const val ANDROID_AUTO_PAGE = "android-auto"
 
 /** Preferences > Plug-ins, which a .lua handed over by another app opens on. */
 internal const val PLUGINS_PAGE = "plugins"
+internal const val PLAYLISTS_PAGE = "playlists"
 
 /** The blocks the page shows, one per area it has settings for, grouped in one holder. */
 data class PrefsSections(
+    val playlists: (@Composable () -> Unit)? = null,
+    val profiles: (@Composable () -> Unit)? = null,
+    val onImport: (() -> Unit)? = null,
+    val display: (@Composable () -> Unit)? = null,
     val visualizer: VisualizerPrefs = VisualizerPrefs(),
     val overlay: OverlayPrefs = OverlayPrefs(),
     val shade: ShadePrefs = ShadePrefs(),
@@ -295,6 +308,8 @@ private enum class PrefsPage(
     /** The row's icon in the list, for the pages the list names directly. */
     val icon: ImageVector? = null,
 ) {
+    PLAYLISTS(R.string.anamp_collection, PLAYLISTS_PAGE, Icons.Outlined.LibraryMusic),
+    PROFILES(R.string.anamp_profiles, "profiles", Icons.Outlined.Tune),
     PHONE(R.string.source_this_phone, PHONE_PAGE),
     DSP(R.string.prefs_page_effects, "effects", Icons.Outlined.GraphicEq),
     INSTALLED(R.string.prefs_page_plugins, PLUGINS_PAGE),
@@ -380,7 +395,7 @@ fun PreferencesPage(
             }
         // beside the list there is always a page: the first row's, until another is chosen
         LaunchedEffect(beside, here, arrival.page) {
-            if (beside && here == PrefsPage.ROOT && arrival.page == null) open(PrefsPage.PHONE.route)
+            if (beside && here == PrefsPage.ROOT && arrival.page == null) open(if (sections.playlists != null) PLAYLISTS_PAGE else PrefsPage.PHONE.route)
         }
         KeepStackInShape(pages, beside, here, list = PrefsPage.ROOT, open = open)
         AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
@@ -399,7 +414,7 @@ fun PreferencesPage(
                                         .firstOrNull { sourceRoute(it.source) == currentRoute }
                                         ?.source
                                         ?.label
-                                    ?: stringResource(R.string.prefs_title),
+                                    ?: stringResource(if (sections.playlists == null) R.string.prefs_title else R.string.anamp_settings),
                             deeper = if (beside) pages.previousBackStackEntry != null else here != PrefsPage.ROOT,
                             onBack = { pages.popBackStack() },
                             onClose = onClose,
@@ -424,6 +439,8 @@ fun PreferencesPage(
                                 // beside the list, the list is not a page as well
                                 if (!beside) Root(access, dsp, sections, open)
                             }
+                            composable(PLAYLISTS_PAGE) { sections.playlists?.invoke() }
+                            page(PrefsPage.PROFILES.route) { sections.profiles?.invoke() }
                             page(PrefsPage.PHONE.route) { PhonePage(access, onRequestAccess, sections.sources.phone) }
                             // one parameterized route for every installed pack or added built-in source
                             sourceRoutePage(pages, sections.sources)
@@ -512,6 +529,21 @@ private fun Root(
 ) {
     // the sources come first; the permission is on the phone's page, and its row says when it is
     // wanted
+    if (sections.playlists != null) {
+        Section(stringResource(R.string.anamp_music_section))
+        Group {
+            PageRow(PrefsPage.PLAYLISTS, stringResource(R.string.anamp_collection_summary)) { onOpen(it.route) }
+            sections.onImport?.let { launch ->
+                NavRow(
+                    title = stringResource(R.string.anamp_import),
+                    summary = stringResource(R.string.anamp_import_summary),
+                    tag = "prefs.import",
+                    leading = Icons.Outlined.CloudDownload,
+                    onClick = launch,
+                )
+            }
+        }
+    }
     SourcesSection(
         access = access,
         sources = sections.sources,
@@ -543,6 +575,12 @@ private fun Root(
             summary = stringResource(R.string.prefs_visualizer_summary),
             onOpen = { onOpen(it.route) },
         )
+        if (sections.profiles != null) {
+            PageRow(PrefsPage.PROFILES, stringResource(R.string.anamp_profiles_summary)) { onOpen(it.route) }
+        }
+    }
+    Section(stringResource(R.string.anamp_devices))
+    Group {
         PageRow(
             page = PrefsPage.WIDGET,
             summary = stringResource(R.string.prefs_widget_summary),
@@ -557,7 +595,7 @@ private fun Root(
         }
     }
 
-    Spacer(Modifier.height(24.dp))
+    Section(stringResource(R.string.anamp_info))
     Group {
         PageRow(
             page = PrefsPage.SUPPORT,

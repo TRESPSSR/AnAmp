@@ -82,8 +82,8 @@ class MainMenuTest {
     }
 
     @Test
-    fun `the root starts at Play`() {
-        assertEquals("Play", shape(mainMenu(testViewModel(), {}, {}, {}, {}).items).first())
+    fun `the root starts at Settings`() {
+        assertEquals("Settings", shape(mainMenu(testViewModel(), {}, {}, {}, {}).items).first())
     }
 
     @Test
@@ -95,7 +95,7 @@ class MainMenuTest {
 
         assertEquals("the same entries in the same places", shape(classic.items), shape(modern.items))
         assertEquals(
-            setOf("Playlist Editor", "Equalizer", "Options › Double Size", "Visualization › Visualization options"),
+            setOf("Playlist Editor", "Equalizer", "Double Size", "Visualization › Visualization options"),
             grayed(modern.items) - grayed(classic.items),
         )
         assertTrue("every entry grayed in the classic menu stays grayed", grayed(modern.items).containsAll(grayed(classic.items)))
@@ -178,40 +178,28 @@ class MainMenuTest {
         }
 
     @Test
-    fun `the root is Winamp's root, plus the windows this player has that Winamp did not`() {
-        // Follows Winamp 2.9's main menu: submenus, the windows it can show,
-        // and Exit. The media library is one of this player's windows, so it is
-        // listed beside the two Winamp had.
-        val vm = testViewModel()
-        val menu = mainMenu(vm, {}, {}, {}, {})
-
-        // the library is one entry where there is one source and a submenu of
-        // sources where there are more
-        val asks = vm.librarySources.present.size > 1
+    fun `settings and window switches are directly reachable above the player submenus`() {
+        val menu = mainMenu(testViewModel(), {}, {}, {}, {})
         assertEquals(
-            listOf("View file info", "Playlist Editor", "Equalizer") +
-                listOfNotNull("Media Library".takeIf { !asks }) +
-                listOf("Support Alpaca...", "Exit"),
+            listOf("Settings", "Fullscreen", "Always On Top", "Double Size", "Playlist Editor",
+                "Equalizer", "Media Library", "Visualizer window", "View file info", "Exit"),
             actions(menu.items).map { it.label },
         )
         assertEquals(
-            listOf("Play", "Bookmarks") +
-                listOfNotNull("Media Library".takeIf { asks }) +
-                listOf("Options", "Playback", "Visualization", "Skins"),
+            listOf("Skins", "Visualization", "Play", "Bookmarks", "Playback"),
             menu.items.filterIsInstance<AmpMenuItem.Submenu>().map { it.label },
         )
     }
 
     @Test
-    fun `Support Alpaca opens Preferences on the page with the tips`() {
+    fun `fullscreen in the quick menu reflects the same switch as settings`() {
         val vm = testViewModel()
-        var opened = 0
-        val menu = mainMenu(vm, {}, {}, {}, {}, onPreferences = { opened++ })
-
-        actions(menu.items).first { it.label == "Support Alpaca..." }.onClick()
-
-        assertEquals(1, opened)
-        assertEquals("support", vm.state.arrivalPage)
+        fun fullscreen() = actions(mainMenu(vm, {}, {}, {}, {}).items).first { it.label == "Fullscreen" }
+        val original = vm.playerFullscreen
+        fullscreen().onClick()
+        assertEquals(!original, vm.playerFullscreen)
+        assertEquals(!original, fullscreen().checked)
+        vm.playerFullscreen = original
     }
 
     /** The entry calls the callback it is given and keeps no state of its own. */
@@ -351,7 +339,7 @@ class MainMenuTest {
 
     @Test
     fun `preferences, repeat and shuffle are under Options`() {
-        val options = submenu(mainMenu(testViewModel(), {}, {}, {}, {}), "Options")
+        val options = optionsMenu(testViewModel()).items
 
         assertTrue(
             actions(options).map { it.label }.containsAll(
@@ -415,7 +403,8 @@ class MainMenuTest {
         val skins = submenu(mainMenu(testViewModel(), {}, {}, {}, {}), "Skins")
 
         assertEquals(
-            listOf("Skin Browser...", "Load skin...", SkinEntry.BASE_NAME, "<< Get more skins! >>"),
+            listOf("Star current skin", "Random installed skin", "Skin Browser...", "Load skin...",
+                SkinEntry.BASE_NAME, "<< Get more skins! >>"),
             actions(skins).map { it.label },
         )
     }
@@ -431,14 +420,16 @@ class MainMenuTest {
     }
 
     @Test
-    fun `a worn modern skin's color themes come third in Skins, the worn one ticked, and a pick puts one on`() {
+    fun `a worn modern skin's color themes follow Load skin in Skins, the worn one ticked, and a pick puts one on`() {
         val vm = wear("Two", "one", "Three")
 
         val skins = submenu(mainMenu(vm, {}, {}, {}, {}), "Skins")
 
-        val themes = skins[2] as AmpMenuItem.Submenu
+        val load = skins.indexOfFirst { labelOf(it) == "Load skin..." }
+        assertTrue(load >= 0)
+        val themes = skins[load + 1] as AmpMenuItem.Submenu
         assertEquals("Color Themes", themes.label)
-        assertEquals("after Load skin..., before the divider", AmpMenuItem.Divider, skins[3])
+        assertEquals("after Load skin..., before the divider", AmpMenuItem.Divider, skins[load + 2])
         assertTrue("only the player shows a theme", themes.needsTheApp)
         assertEquals(
             "in the order the skin's theme list shows them",
@@ -456,7 +447,7 @@ class MainMenuTest {
         actions(themes.items).first { it.label == "Three" }.onClick()
 
         awaitModern("the picked theme is worn") { vm.skinOps.wal?.theme == "Three" }
-        val after = submenu(mainMenu(vm, {}, {}, {}, {}), "Skins")[2] as AmpMenuItem.Submenu
+        val after = submenu(mainMenu(vm, {}, {}, {}, {}), "Skins")[load + 1] as AmpMenuItem.Submenu
         assertEquals(listOf("Three"), actions(after.items).filter { it.checked }.map { it.label })
     }
 
@@ -551,11 +542,11 @@ class MainMenuTest {
         equalizer.onClick()
         assertEquals(listOf("pledit false", "equalizer true"), look.shownWindows)
         assertEquals("the app's windows stay as they were", false to true, vm.state.plVisible to vm.state.eqVisible)
-        val doubleSize = actions(submenu(menu, "Options")).first { it.label == "Double Size" }
+        val doubleSize = actions(menu.items).first { it.label == "Double Size" }
         assertEquals("Double Size reads the skin's fill switch", false, doubleSize.checked)
         WalFilled.toggle(app)
         val filled =
-            actions(submenu(mainMenu(vm, {}, {}, {}, {}, classicLook = look), "Options")).first {
+            actions(mainMenu(vm, {}, {}, {}, {}, classicLook = look).items).first {
                 it.label ==
                     "Double Size"
             }
@@ -616,10 +607,10 @@ class MainMenuTest {
                 onMuseum = { toMuseum = true },
             )
 
-        actions(submenu(menu, "Options")).first { it.label == "Preferences..." }.onClick()
+        actions(menu.items).first { it.label == "Settings" }.onClick()
         actions(submenu(menu, "Skins")).first { it.label == "<< Get more skins! >>" }.onClick()
 
-        assertTrue("the Options entry opens Preferences", toPreferences)
+        assertTrue("the first entry opens Preferences", toPreferences)
         assertTrue(toMuseum)
     }
 }

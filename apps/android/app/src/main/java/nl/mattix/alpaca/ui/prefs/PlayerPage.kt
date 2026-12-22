@@ -14,6 +14,7 @@ internal fun PlayerPage(
 ) {
     Section(stringResource(R.string.prefs_player_windows_section))
     Group {
+        sections.display?.invoke()
         OverlayRow(sections.overlay)
         ShadeRow(sections.shade)
     }

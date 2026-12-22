@@ -48,7 +48,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
-import org.acoustixaudio.eva.importer.ImportActivity
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -111,7 +110,6 @@ import nl.mattix.alpaca.ui.window.milkdropContentH
 import nl.mattix.alpaca.ui.window.milkdropHeight
 import nl.mattix.alpaca.ui.window.unshadeEverything
 import nl.mattix.alpaca.ui.window.windowScreen
-import nl.mattix.alpaca.ui.menu.PlaylistTabsDialog
 import nl.mattix.alpaca.wal.WAL_LAYER_Z
 import nl.mattix.alpaca.wal.WalBundled
 import nl.mattix.alpaca.wal.WalClassicSync
@@ -191,9 +189,10 @@ internal fun WinampScreen(
     // behind a floating player, black behind one that fills the screen, and the screen's
     // own background everywhere else
     val modern = skin?.let { rememberSkinColorScheme(it) } ?: darkColorScheme()
+    val settingsVisible = here == Screen.PREFERENCES || nl.mattix.alpaca.state.OnlineMusic.catalog != null
     StatusBarIcons(
-        onPlayer = here == null || here == Screen.PLAYER,
-        dark = modern.background.luminance() > LIGHT_BACKGROUND,
+        onPlayer = !settingsVisible && (here == null || here == Screen.PLAYER),
+        dark = if (settingsVisible) !androidx.compose.foundation.isSystemInDarkTheme() else modern.background.luminance() > LIGHT_BACKGROUND,
     )
     LaunchedEffect(here, vm.overlayOps.gate.wanted, vm.overlayOps.gate.permitted) {
         // Always On Top can be switched from Preferences too; the handover to the floating
@@ -207,7 +206,19 @@ internal fun WinampScreen(
     }
     val covered = (here != null && here != Screen.PLAYER) || nl.mattix.alpaca.state.OnlineMusic.catalog != null
     SideEffect { vm.state.playerCovered = covered }
-    if (vm.state.playlistTabsOpen) PlaylistTabsDialog(vm)
+    LaunchedEffect(vm.state.playlistTabsOpen) {
+        if (vm.state.playlistTabsOpen) {
+            vm.state.playlistTabsOpen = false
+            vm.state.arrivalPage = nl.mattix.alpaca.ui.prefs.PLAYLISTS_PAGE
+            nav.navigate(Screen.PREFERENCES) { launchSingleTop = true }
+        }
+    }
+    LaunchedEffect(vm.state.importOpened) {
+        if (vm.state.importOpened) {
+            vm.state.importOpened = false
+            nav.popBackStack(Screen.PLAYER, inclusive = false)
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         // The player is drawn under the nav host rather than as one of its destinations: a
         // Material screen arrives over it and leaves to it, and the back gesture pulls a screen
@@ -347,7 +358,7 @@ internal fun PlayerSurface(
         // the fullscreen visualizer is drawn over every window and outside the insets the
         // windows are held inside
         val fullscreen = vm.state.visualizerFullscreen
-        ImmersiveWhile(fullscreen)
+        ImmersiveWhile(!covered() && (fullscreen || (vm.playerFullscreen && !vm.state.libraryOpen && !compact)))
         CompositionLocalProvider(LocalSurfaceScreen provides surfaceScreen) {
             BoxWithConstraints(
                 Modifier
@@ -392,7 +403,6 @@ internal fun PlayerSurface(
                         doubleSize,
                         modernPlayer = { walNow?.classic == false },
                         classicLook = { walNow?.takeIf { it.classic } },
-                        onImportMusic = { ImportActivity.open(context) },
                     )
                 val walParts =
                     wal?.let {
@@ -476,7 +486,6 @@ private fun mainMenuOpener(
     modernPlayer: () -> Boolean,
     /** The classic skin walkit draws, or null; asked each time the menu opens. */
     classicLook: () -> WalSurface?,
-    onImportMusic: () -> Unit,
 ): (anchor: MenuAnchor?, section: MenuBarSection?) -> Unit =
     { anchor, section ->
         val menu =
@@ -494,7 +503,6 @@ private fun mainMenuOpener(
                 modernPlayer = modernPlayer(),
                 section = section,
                 classicLook = classicLook(),
-                onImportMusic = onImportMusic,
             )
         vm.state.activeMenu = if (anchor == null) menu else menu.copy(anchor = anchor)
     }

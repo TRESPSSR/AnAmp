@@ -92,8 +92,8 @@ class SkinSettingsMenuTest {
             root.option("More", "0D2C3B4A-0000-0000-0000-000000000001")
         }
 
-    /** The Options list under the root menu. */
-    private fun options(vm: WinampViewModel) = submenu(mainMenu(vm, {}, {}, {}, {}), "Options")
+    /** The skin controls in the quick menu, including the surrounding entries. */
+    private fun options(vm: WinampViewModel) = mainMenu(vm, {}, {}, {}, {}).items
 
     @Test
     fun `a worn modern skin's Skin Settings follow Skins under Options, open the dialog for that skin, needing the app`() {
@@ -103,10 +103,10 @@ class SkinSettingsMenuTest {
         val bar = mainMenu(vm, {}, {}, {}, {}, section = MenuBarSection.of("WA5:Options"))
 
         for (list in listOf(options(vm), optionsMenu(vm).items, bar.items)) {
-            val settings = list[2] as AmpMenuItem.Action
-            assertEquals("Skins", labelOf(list[1]))
+            val skins = list.indexOfFirst { labelOf(it) == "Skins" }
+            val settings = list[skins + 1] as AmpMenuItem.Action
             assertEquals("Skin Settings...", settings.label)
-            assertEquals("before the first divider", AmpMenuItem.Divider, list[3])
+            if (list === bar.items) assertEquals(AmpMenuItem.Divider, list[skins + 2])
             assertTrue("only the player's skin holds them", settings.needsTheApp)
             vm.state.skinSettings = null
             settings.onClick()
@@ -132,7 +132,7 @@ class SkinSettingsMenuTest {
         val vm = wear("Leaving")
         seedOptions(vm)
         val look = vm.skinOps.wal!!
-        (options(vm)[2] as AmpMenuItem.Action).onClick()
+        (options(vm).first { labelOf(it) == "Skin Settings..." } as AmpMenuItem.Action).onClick()
         assertTrue(vm.state.skinSettings === look)
         try {
             vm.skinOps.wear(spot)

@@ -44,7 +44,7 @@ internal fun OnlineMusicWindow() {
     val active = OnlineMusic.active
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { OnlineMusic.active?.hide() }
     BackHandler { OnlineMusic.dismiss() }
-    MaterialTheme(colorScheme = darkColorScheme()) {
+    nl.mattix.alpaca.mobile.AlpacaMobileTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme()) {
         Surface(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 12.dp)) {
                 val side = maxWidth > maxHeight && maxWidth >= 540.dp

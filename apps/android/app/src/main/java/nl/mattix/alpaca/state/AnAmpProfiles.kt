@@ -3,7 +3,6 @@
 package nl.mattix.alpaca.state
 
 import android.content.Context
-import nl.mattix.alpaca.R
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,37 +14,9 @@ internal class AnAmpProfiles(
     private val prefs = context.getSharedPreferences("anamp-profiles", Context.MODE_PRIVATE)
     private val state get() = vm.state
 
-    fun items(): List<AmpMenuItem> =
-        listOf(AmpMenuItem.Action(vm.words.get(R.string.anamp_save_profile), needsTheApp = true, onClick = ::prompt)) +
-            prefs.all.keys.sortedWith(String.CASE_INSENSITIVE_ORDER).map { name ->
-                AmpMenuItem.Action(name, needsTheApp = true) { load(name) }
-            }
+    fun names() = prefs.all.keys.sortedWith(String.CASE_INSENSITIVE_ORDER)
 
-    private fun prompt() {
-        state.namePrompt =
-            NamePrompt(vm.words.get(R.string.anamp_save_profile), confirmLabel = vm.words.get(R.string.prompt_save)) { typed ->
-                state.namePrompt = null
-                val name = typed.trim().take(64)
-                if (name.isNotEmpty()) {
-                    if (prefs.contains(name)) {
-                        state.prompt =
-                            AmpPrompt(
-                                vm.words.get(R.string.anamp_save_profile),
-                                vm.words.get(R.string.anamp_replace_profile, name),
-                                vm.words.get(R.string.prompt_save),
-                                vm.words.get(R.string.menu_cancel),
-                            ) {
-                                state.prompt = null
-                                save(name)
-                            }
-                    } else {
-                        save(name)
-                    }
-                }
-            }
-    }
-
-    private fun save(name: String) {
+    fun save(name: String) {
         val settings =
             JSONObject()
                 .put("skin", vm.skinOps.currentId)
@@ -57,7 +28,7 @@ internal class AnAmpProfiles(
         prefs.edit().putString(name, settings.toString()).apply()
     }
 
-    private fun load(name: String) {
+    fun load(name: String) {
         val raw = prefs.getString(name, null) ?: return
         val settings = runCatching { JSONObject(raw) }.getOrNull() ?: return
         val bands = settings.optJSONArray("bands")

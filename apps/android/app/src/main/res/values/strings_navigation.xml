@@ -1,0 +1,36 @@
+<resources>
+    <string name="anamp_settings">Settings</string>
+    <string name="anamp_visual_panel">Visualizer window</string>
+    <string name="anamp_collection">Playlists</string>
+    <string name="anamp_collection_summary">Save the queue, open a playlist or resume an import</string>
+    <string name="anamp_import_summary">Music folder, Soulseek account, search and downloads</string>
+    <string name="anamp_music_section">Music and playlists</string>
+    <string name="anamp_profiles_summary">Skin, equalizer, balance and visualizer</string>
+    <string name="anamp_devices">Devices and widgets</string>
+    <string name="anamp_info">About and support</string>
+    <string name="anamp_stream_summary">Search for music, open a link and choose a skin</string>
+    <string name="anamp_browse">Search %1$s</string>
+    <string name="anamp_queue">Current queue</string>
+    <string name="anamp_full_summary">Hide system bars while the player is open</string>
+    <string name="anamp_size_summary">Fit classic windows to the screen width</string>
+    <string name="anamp_track_count">Tracks · %1$d</string>
+    <string name="anamp_add">Create or import</string>
+    <string name="anamp_add_summary">Files, folders, links and albums</string>
+    <string name="anamp_drafts">Unfinished imports</string>
+    <string name="anamp_draft_count">Ready · %1$d of %2$d</string>
+    <string name="anamp_retry">Could not update playlists. Tap to retry.</string>
+    <string name="anamp_edit">Playlist actions</string>
+    <string name="anamp_remove">Delete “%1$s”?</string>
+    <string name="anamp_keep_files">Music files will stay on your phone.</string>
+    <string name="anamp_apply">Apply to this player</string>
+    <string name="anamp_name">Name</string>
+    <string name="anamp_name_error">Could not save. Try another name.</string>
+    <string name="anamp_quality">Search and download quality</string>
+    <string name="anamp_import_rules">Import options</string>
+    <string name="anamp_folders">Storage and account</string>
+    <string name="anamp_actions">Add music</string>
+    <string name="anamp_pending">Imports</string>
+    <string name="anamp_no_tracks">Add songs to the queue first</string>
+    <string name="anamp_download_folder">Music/AnAmp · downloads only</string>
+    <string name="anamp_online_section">Online music</string>
+</resources>

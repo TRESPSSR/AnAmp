@@ -72,6 +72,7 @@ class PlaylistFileOps(
                 result.isEmpty() -> importNotice(R.string.anamp_import_empty)
                 else -> {
                     facade.setQueue(result)
+                    state.importOpened = true
                     app.getSharedPreferences("anamp-import-player", 0).edit().putString("current", id).apply()
                 }
             }
@@ -92,6 +93,17 @@ class PlaylistFileOps(
             onListRead(tracks)
             facade.setQueue(tracks)
         }
+    }
+
+    internal suspend fun saveNewPlaylist(name: String): Boolean {
+        val tracks = state.playlist.toList()
+        return withContext(io) { tracks.isNotEmpty() && listsLibrary.saveNew(name, tracks) }
+    }
+
+    internal suspend fun deleteSavedPlaylist(name: String): Boolean {
+        val deleted = withContext(io) { listsLibrary.delete(name) }
+        if (deleted) onListDeleted(name)
+        return deleted
     }
 
     internal suspend fun renameSavedPlaylist(from: String, to: String): Boolean =
@@ -240,25 +252,6 @@ class PlaylistFileOps(
             )
     }
 
-    /** LIST > LOAD LIST: asks where to load from, with the same two places. */
-    fun loadList(importFrom: () -> Unit) {
-        state.choiceSheet =
-            ChoiceSheet(
-                title = app.getString(R.string.playlist_load_title),
-                options =
-                    listOf(
-                        ChoiceSheet.Choice(
-                            app.getString(R.string.playlist_open_from_alpaca),
-                            app.getString(R.string.playlist_open_from_alpaca_note),
-                        ) { loadFromLibrary() },
-                        ChoiceSheet.Choice(
-                            app.getString(R.string.playlist_import),
-                            app.getString(R.string.playlist_import_note),
-                        ) { importFrom() },
-                    ),
-            )
-    }
-
     /** Asks for a name and passes it on, with the .m3u extension, to [onNamed]. */
     fun promptForName(onNamed: (String) -> Unit) {
         state.namePrompt =
@@ -299,54 +292,6 @@ class PlaylistFileOps(
                 }.onFailure { Log.w(TAG, "Could not export the playlist", it) }
             }
         }
-    }
-
-    /**
-     * Shows the lists saved in the app's library, to open one or to delete one. The picker
-     * opens once they are read.
-     */
-    fun loadFromLibrary() {
-        scope.launch {
-            val saved = withContext(io) { listsLibrary.list() }
-            state.presetPicker =
-                PresetPicker(
-                    title = app.getString(R.string.playlist_open_title),
-                    entries =
-                        saved.map {
-                            PresetEntry(
-                                it.name,
-                                it.name,
-                                app.getString(R.string.library_track_count_short, it.trackCount),
-                            )
-                        },
-                    confirmLabel = app.getString(R.string.playlist_open_confirm),
-                    emptyMessage = app.getString(R.string.playlist_open_empty),
-                    extra =
-                        PresetPicker.Extra(app.getString(R.string.prompt_delete), destructive = true) { keys ->
-                            keys.firstOrNull()?.let(::promptDelete)
-                        },
-                ) { keys ->
-                    val name = keys.firstOrNull() ?: return@PresetPicker
-                    scope.launch {
-                        val tracks = withContext(io) { listsLibrary.load(name) }
-                        if (!tracks.isNullOrEmpty()) {
-                            facade.setQueue(tracks)
-                            onListRead(tracks)
-                        }
-                    }
-                }
-        }
-    }
-
-    /** Asks over the picker, which stays open and lists what is left once the list is gone. */
-    private fun promptDelete(name: String) {
-        state.prompt =
-            deleteListPrompt(name, Words.of(app), onDone = { state.prompt = null }) {
-                scope.launch {
-                    if (withContext(io) { listsLibrary.delete(name) }) onListDeleted(name)
-                    if (state.presetPicker != null) loadFromLibrary()
-                }
-            }
     }
 
     /**

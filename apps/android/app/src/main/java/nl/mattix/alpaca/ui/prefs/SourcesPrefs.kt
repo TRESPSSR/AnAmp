@@ -243,6 +243,7 @@ internal fun phoneSummary(
 @StringRes
 internal fun ExtraSource.summary(): Int =
     when {
+        this is nl.mattix.alpaca.state.OnlineSource -> R.string.anamp_stream_summary
         skinnable && updates != null -> R.string.prefs_source_summary_skin_updates
         skinnable -> R.string.prefs_source_summary_skin
         updates != null -> R.string.prefs_source_summary_updates

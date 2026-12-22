@@ -38,6 +38,16 @@ class PlaylistLibrary(
         tracks: List<Track>,
     ): Boolean = runCatching { fileFor(name).writeAtomically(PlaylistCodec.encode(PlaylistCodec.Saved(tracks, 0))) }.isSuccess
 
+    /** A save from the collection screen must never silently replace an existing playlist. */
+    @Synchronized
+    fun saveNew(name: String, tracks: List<Track>): Boolean {
+        val title = name.trim()
+        if (tracks.isEmpty() || title.isEmpty() || title.length > 80 ||
+            title.any { it in UNSAFE || it.isISOControl() } || fileFor(title).exists()
+        ) return false
+        return save(title, tracks)
+    }
+
     fun load(name: String): List<Track>? =
         runCatching { PlaylistCodec.decode(fileFor(name).readText()).tracks }
             .getOrNull()

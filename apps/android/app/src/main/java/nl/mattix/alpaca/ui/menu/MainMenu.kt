@@ -3,8 +3,6 @@
 package nl.mattix.alpaca.ui.menu
 
 import nl.mattix.alpaca.R
-import nl.mattix.alpaca.state.OnlineMusic
-import nl.mattix.alpaca.state.OnlineService
 import nl.mattix.alpaca.state.AmpMenu
 import nl.mattix.alpaca.state.AmpMenuItem
 import nl.mattix.alpaca.state.MenuAnchor
@@ -13,15 +11,10 @@ import nl.mattix.alpaca.state.SkinEntry
 import nl.mattix.alpaca.state.SourceMark
 import nl.mattix.alpaca.state.WinampViewModel
 import nl.mattix.alpaca.state.WindowStore
-import nl.mattix.alpaca.ui.prefs.SUPPORT_PAGE
 import nl.mattix.alpaca.wal.WalFilled
 import nl.mattix.alpaca.wal.WalSurface
 
-/**
- * The titlebar options-button menu, the touch stand-in for Winamp's main menu (the top-left icon):
- * Play, file info, Bookmarks, the window toggles, then Options, Playback, Visualization and Skins,
- * and Exit. Media Library is Winamp 5's.
- */
+/** Quick display and playback actions. Configuration lives in the full settings screen. */
 @Suppress("LongParameterList") // one lambda per place the menu can send you
 internal fun mainMenu(
     vm: WinampViewModel,
@@ -51,20 +44,43 @@ internal fun mainMenu(
      * skin is worn: Playlist Editor, Equalizer and Double Size then reach its own windows.
      */
     classicLook: WalSurface? = vm.skinOps.wal?.takeIf { it.classic },
-    onImportMusic: () -> Unit = {},
 ): AmpMenu {
     val skins = skinItems(vm, onPickSkin, onMuseum)
     val bookmarks = bookmarksMenu(vm)
-    val options = optionsItems(vm, onPreferences, skins, onAlwaysOnTop, onDoubleSize, modernPlayer, classicLook)
     val playback = playbackItems(vm)
     when (section) {
-        MenuBarSection.OPTIONS -> return AmpMenu(vm.words.get(R.string.menu_options), options, anchor)
+        MenuBarSection.OPTIONS -> return optionsMenu(vm, anchor, onPreferences, onPickSkin, onMuseum, onAlwaysOnTop, onDoubleSize, modernPlayer, classicLook)
         MenuBarSection.PLAYBACK -> return AmpMenu(vm.words.get(R.string.menu_playback), playback, anchor)
         null -> Unit
     }
     return AmpMenu(
         vm.words.get(R.string.menu_winamp),
         listOfNotNull(
+            AmpMenuItem.Action(vm.words.get(R.string.anamp_settings), onClick = onPreferences),
+            AmpMenuItem.Divider,
+            *displayItems(vm, onAlwaysOnTop, onDoubleSize, modernPlayer, classicLook).toTypedArray(),
+            AmpMenuItem.Divider,
+            classicWindowItem(vm, R.string.menu_playlist_editor, "pledit", modernPlayer, classicLook) {
+                vm.state.setWindowOpen(WindowStore.PLAYLIST, !vm.state.plVisible) { vm.state.plVisible = it }
+            },
+            classicWindowItem(vm, R.string.menu_equalizer, "equalizer", modernPlayer, classicLook) {
+                vm.state.setWindowOpen(WindowStore.EQ, !vm.state.eqVisible) { vm.state.eqVisible = it }
+            },
+            // a window, ticked while it is on screen like the others here
+            libraryItem(vm.words.get(R.string.menu_media_library), open = vm.state.libraryOpen) {
+                // open() raises on its own; this keeps both directions in one shape
+                vm.state.setWindowOpen(WindowStore.LIBRARY, !vm.state.libraryOpen) { on ->
+                    if (on) vm.libraryOps.open() else vm.state.libraryOpen = false
+                }
+            },
+            AmpMenuItem.Action(vm.words.get(R.string.anamp_visual_panel), checked = vm.state.milkdropOn, needsTheApp = true) {
+                vm.presetOps.setWindowOpen(!vm.state.milkdropOn)
+            },
+            AmpMenuItem.Divider,
+            AmpMenuItem.Submenu(vm.words.get(R.string.menu_skins), skins),
+            skinSettingsItem(vm),
+            AmpMenuItem.Submenu(vm.words.get(R.string.menu_visualization), visualizationItems(vm, modernPlayer), needsTheApp = true),
+            AmpMenuItem.Divider,
             AmpMenuItem.Submenu(
                 vm.words.get(R.string.menu_play),
                 listOf(
@@ -87,49 +103,7 @@ internal fun mainMenu(
                 vm.trackInfoOps.show(vm.state.lastPlayed)
             },
             AmpMenuItem.Submenu(vm.words.get(R.string.menu_bookmarks), bookmarks),
-            AmpMenuItem.Divider,
-            // Winamp ticks its open windows here. There is no Main Window entry because the player
-            // cannot be closed, and no Minibrowser because there is none
-            classicWindowItem(vm, R.string.menu_playlist_editor, "pledit", modernPlayer, classicLook) {
-                vm.state.setWindowOpen(WindowStore.PLAYLIST, !vm.state.plVisible) { vm.state.plVisible = it }
-            },
-            classicWindowItem(vm, R.string.menu_equalizer, "equalizer", modernPlayer, classicLook) {
-                vm.state.setWindowOpen(WindowStore.EQ, !vm.state.eqVisible) { vm.state.eqVisible = it }
-            },
-            // a window, ticked while it is on screen like the others here
-            libraryItem(vm.words.get(R.string.menu_media_library), open = vm.state.libraryOpen) {
-                // open() raises on its own; this keeps both directions in one shape
-                vm.state.setWindowOpen(WindowStore.LIBRARY, !vm.state.libraryOpen) { on ->
-                    if (on) vm.libraryOps.open() else vm.state.libraryOpen = false
-                }
-            },
-            AmpMenuItem.Divider,
-            AmpMenuItem.Action(OnlineService.YANDEX.label, needsTheApp = true) {
-                OnlineMusic.open(OnlineService.YANDEX)
-            },
-            AmpMenuItem.Action(OnlineService.YOUTUBE.label, needsTheApp = true) {
-                OnlineMusic.open(OnlineService.YOUTUBE)
-            },
-            AmpMenuItem.Action(vm.words.get(R.string.anamp_import), needsTheApp = true, onClick = onImportMusic),
-            AmpMenuItem.Action(vm.words.get(R.string.anamp_playlists), needsTheApp = true) { vm.state.playlistTabsOpen = true },
-            AmpMenuItem.Submenu(vm.words.get(R.string.anamp_profiles), vm.anampProfiles.items(), needsTheApp = true),
-            AmpMenuItem.Submenu(vm.words.get(R.string.menu_options), options),
             AmpMenuItem.Submenu(vm.words.get(R.string.menu_playback), playback),
-            // every entry under it moves the player's own visualizer or opens the plug-in window,
-            // so the whole branch is marked as needing the app
-            AmpMenuItem.Submenu(
-                vm.words.get(R.string.menu_visualization),
-                visualizationItems(vm, modernPlayer),
-                needsTheApp = true,
-            ),
-            AmpMenuItem.Submenu(vm.words.get(R.string.menu_skins), skins),
-            AmpMenuItem.Divider,
-            // Preferences, opened on the page with the tips; every host of the menu can open
-            // Preferences
-            AmpMenuItem.Action(vm.words.get(R.string.menu_support_alpaca)) {
-                vm.state.arrivalPage = SUPPORT_PAGE
-                onPreferences()
-            },
             AmpMenuItem.Divider,
             AmpMenuItem.Action(vm.words.get(R.string.menu_exit), onClick = onExit),
         ),
@@ -213,6 +187,12 @@ internal fun sourceItems(
  */
 internal fun playbackItems(vm: WinampViewModel) =
     listOf(
+        AmpMenuItem.Action(vm.words.get(R.string.menu_repeat), checked = vm.state.repeat) { vm.toggleRepeat() },
+        AmpMenuItem.Action(vm.words.get(R.string.menu_shuffle), checked = vm.state.shuffle) { vm.toggleShuffle() },
+        AmpMenuItem.Action(vm.words.get(R.string.menu_time_remaining), checked = vm.state.timeRemaining) {
+            vm.state.timeRemaining = !vm.state.timeRemaining
+        },
+        AmpMenuItem.Divider,
         AmpMenuItem.Action(vm.words.get(R.string.menu_previous), onClick = vm::previous),
         AmpMenuItem.Action(vm.words.get(R.string.menu_play), onClick = vm::play),
         AmpMenuItem.Action(vm.words.get(R.string.menu_pause), onClick = vm::pause),
@@ -426,7 +406,6 @@ private fun optionsItems(
     /** A classic skin walkit draws, whose Double Size fills the screen as its clutter bar's D does; see [mainMenu]. */
     classicLook: WalSurface?,
 ): List<AmpMenuItem> {
-    val walkitClassic = classicLook != null
     return listOfNotNull(
         AmpMenuItem.Action(vm.words.get(R.string.menu_preferences), onClick = onPreferences),
         AmpMenuItem.Submenu(vm.words.get(R.string.menu_skins), skins),
@@ -442,21 +421,35 @@ private fun optionsItems(
         },
         AmpMenuItem.Divider,
         // Winamp's own group, minus EasyMove: every window here already moves with a finger
-        AmpMenuItem.Action(
-            vm.words.get(R.string.menu_always_on_top),
-            checked = vm.state.alwaysOnTop,
-            needsTheApp = true,
-            onClick = onAlwaysOnTop,
-        ),
-        AmpMenuItem.Action(
-            vm.words.get(R.string.menu_double_size),
-            enabled = !modernPlayer,
-            checked = walkitClassic && WalFilled.on,
-            needsTheApp = true,
-            onClick = onDoubleSize,
-        ),
+        *displayItems(vm, onAlwaysOnTop, onDoubleSize, modernPlayer, classicLook).toTypedArray(),
         AmpMenuItem.Divider,
         AmpMenuItem.Action(vm.words.get(R.string.menu_repeat), checked = vm.state.repeat) { vm.toggleRepeat() },
         AmpMenuItem.Action(vm.words.get(R.string.menu_shuffle), checked = vm.state.shuffle) { vm.toggleShuffle() },
     )
 }
+
+
+private fun displayItems(
+    vm: WinampViewModel,
+    onAlwaysOnTop: () -> Unit,
+    onDoubleSize: () -> Unit,
+    modernPlayer: Boolean,
+    classicLook: WalSurface?,
+) = listOf(
+    AmpMenuItem.Action(vm.words.get(R.string.menu_fullscreen), checked = vm.playerFullscreen, needsTheApp = true) {
+        vm.playerFullscreen = !vm.playerFullscreen
+    },
+    AmpMenuItem.Action(
+        vm.words.get(R.string.menu_always_on_top),
+        checked = vm.state.alwaysOnTop,
+        needsTheApp = true,
+        onClick = onAlwaysOnTop,
+    ),
+    AmpMenuItem.Action(
+        vm.words.get(R.string.menu_double_size),
+        enabled = !modernPlayer,
+        checked = classicLook != null && WalFilled.on,
+        needsTheApp = true,
+        onClick = onDoubleSize,
+    ),
+)

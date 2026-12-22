@@ -30,6 +30,17 @@ class PlaylistLibraryTest {
     }
 
     @Test
+    fun `collection saves never overwrite an existing list or accept an empty queue`() {
+        val shelf = PlaylistLibrary(temp.newFolder())
+        assertTrue(shelf.saveNew(" Road trip ", tracks("First")))
+        assertFalse(shelf.saveNew("Road trip", tracks("Second")))
+        assertFalse(shelf.saveNew("Road/trip", tracks("Third")))
+        assertFalse(shelf.saveNew("Empty", emptyList()))
+        assertFalse(shelf.saveNew(" ", tracks("Third")))
+        assertEquals("First", shelf.load("Road trip")?.single()?.title)
+    }
+
+    @Test
     fun `saving the same name again replaces the list`() {
         val shelf = PlaylistLibrary(temp.newFolder())
         shelf.save("Mix", tracks("One"))

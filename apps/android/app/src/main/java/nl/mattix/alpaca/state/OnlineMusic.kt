@@ -96,7 +96,7 @@ internal class OnlineSource(val service: OnlineService) : ExtraSource {
     @Composable override fun Warning(signedIn: Boolean): String? = null
     @Composable override fun Page(onSignedIn: () -> Unit, onSignedOut: () -> Unit) {
         Text(stringResource(R.string.online_guest))
-        TextButton(onClick = { OnlineMusic.open(service) }) { Text(service.label) }
+        TextButton(onClick = { OnlineMusic.open(service) }) { Text(stringResource(R.string.anamp_browse, service.label)) }
     }
 }
 

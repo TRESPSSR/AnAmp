@@ -5,7 +5,7 @@ import android.graphics.Typeface;
 import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
-import org.acoustixaudio.eva.ClassicUi;
+
 import org.json.JSONObject;
 import java.util.*;
 
@@ -15,14 +15,14 @@ final class ReleaseAdapter extends BaseAdapter {
     private final List<JSONObject> files;
     private final int[] selected;
     private final boolean folders;
-    private final ClassicUi.Palette palette;
+    private final ImportUi.Palette palette;
 
     ReleaseAdapter(Context context, List<JSONObject> files, int[] selected, boolean folders) {
         this.context = context;
         this.files = files;
         this.selected = selected;
         this.folders = folders;
-        this.palette = ClassicUi.fromPrefs(context);
+        this.palette = new ImportUi.Palette(context);
     }
 
     @Override public int getCount() { return files.size(); }
@@ -37,7 +37,7 @@ final class ReleaseAdapter extends BaseAdapter {
         TextView view = new TextView(context);
         view.setText(text);
         view.setTextSize(size);
-        view.setTypeface(Typeface.MONOSPACE);
+        view.setTypeface(Typeface.DEFAULT);
         view.setTextColor(color);
         view.setMaxLines(lines);
         view.setEllipsize(TextUtils.TruncateAt.END);
@@ -55,7 +55,7 @@ final class ReleaseAdapter extends BaseAdapter {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(10), dp(8), dp(10), dp(8));
-        card.setBackground(ClassicUi.rowBox(context, palette, chosen));
+        card.setBackground(ImportUi.rowBox(context, palette, chosen));
         outer.addView(card, new LinearLayout.LayoutParams(-1, -2));
 
         JSONObject file = files.get(position);
@@ -65,7 +65,7 @@ final class ReleaseAdapter extends BaseAdapter {
         String name = folders ? file.optString("artist") + " — " + file.optString("album") : path.substring(split + 1);
 
         TextView title = line((selected == null ? "" : chosen ? "■  " : "□  ") + name, 14, chosen ? palette.textHighlight : palette.textPrimary, 2);
-        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         card.addView(title);
 
         String format = folders ? file.optString("format") : ImportCandidates.extension(path).toUpperCase(Locale.ROOT);
@@ -75,8 +75,8 @@ final class ReleaseAdapter extends BaseAdapter {
         metaRow.setBaselineAligned(false);
         metaRow.setGravity(Gravity.CENTER_VERTICAL);
         metaRow.setPadding(0, dp(3), 0, dp(2));
-        ClassicUi.PixelBadgeView pxBadge = ClassicUi.createPixelBadge(context, palette);
-        pxBadge.setBadge(badgeText, palette.ledGreen);
+        ImportUi.Badge pxBadge = new ImportUi.Badge(context, palette);
+        pxBadge.setBadge(badgeText, palette.success);
         LinearLayout.LayoutParams bdp = new LinearLayout.LayoutParams(-2, -2);
         bdp.rightMargin = dp(6);
         metaRow.addView(pxBadge, bdp);
@@ -93,7 +93,7 @@ final class ReleaseAdapter extends BaseAdapter {
         String leaf = clean.substring(clean.lastIndexOf('/') + 1);
         if (!leaf.isEmpty()) {
             TextView album = line("Folder: " + leaf, 12, palette.textPrimary, 2);
-            album.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            album.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             card.addView(album);
         }
         String peer = "Peer: " + file.optString("user") + " · " + (file.optInt("slots") > 0 ? "Free slot" : "No free slot");
@@ -106,7 +106,7 @@ final class ReleaseAdapter extends BaseAdapter {
             card.addView(full);
         }
         String warning = file.optString("warning");
-        if (!warning.isEmpty()) card.addView(line("⚠ " + warning, 11, 0xffffd0a5, 4));
+        if (!warning.isEmpty()) card.addView(line("⚠ " + warning, 11, palette.error, 4));
         return outer;
     }
 }

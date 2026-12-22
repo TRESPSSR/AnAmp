@@ -524,6 +524,7 @@ class WinampState {
     var activeMenu by mutableStateOf<AmpMenu?>(null)
     var namePrompt by mutableStateOf<NamePrompt?>(null)
     var playlistTabsOpen by mutableStateOf(false)
+    var importOpened by mutableStateOf(false)
 
     /** Winamp's preset dialogs: a titled list to load from or delete from. */
     var presetPicker by mutableStateOf<PresetPicker?>(null)

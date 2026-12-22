@@ -1,0 +1,36 @@
+<resources>
+    <string name="anamp_settings">Настройки</string>
+    <string name="anamp_visual_panel">Окно визуализации</string>
+    <string name="anamp_collection">Плейлисты</string>
+    <string name="anamp_collection_summary">Сохранить очередь, открыть плейлист или продолжить импорт</string>
+    <string name="anamp_import_summary">Папка музыки, аккаунт Soulseek, поиск и загрузки</string>
+    <string name="anamp_music_section">Музыка и плейлисты</string>
+    <string name="anamp_profiles_summary">Скин, эквалайзер, баланс и визуализация</string>
+    <string name="anamp_devices">Устройства и виджеты</string>
+    <string name="anamp_info">О приложении и поддержка</string>
+    <string name="anamp_stream_summary">Поиск музыки, открытие ссылок и выбор скина</string>
+    <string name="anamp_browse">Искать в %1$s</string>
+    <string name="anamp_queue">Текущая очередь</string>
+    <string name="anamp_full_summary">Скрывать системные панели на экране плеера</string>
+    <string name="anamp_size_summary">Развернуть классические окна на всю ширину</string>
+    <string name="anamp_track_count">Треков · %1$d</string>
+    <string name="anamp_add">Создать или импортировать</string>
+    <string name="anamp_add_summary">Файлы, папки, ссылки и альбомы</string>
+    <string name="anamp_drafts">Незавершённые импорты</string>
+    <string name="anamp_draft_count">Готово · %1$d из %2$d</string>
+    <string name="anamp_retry">Не удалось обновить плейлисты. Нажмите для повтора.</string>
+    <string name="anamp_edit">Действия с плейлистом</string>
+    <string name="anamp_remove">Удалить «%1$s»?</string>
+    <string name="anamp_keep_files">Музыкальные файлы останутся на телефоне.</string>
+    <string name="anamp_apply">Применить к плееру</string>
+    <string name="anamp_name">Название</string>
+    <string name="anamp_name_error">Не удалось сохранить. Попробуйте другое имя.</string>
+    <string name="anamp_quality">Поиск и качество загрузки</string>
+    <string name="anamp_import_rules">Параметры импорта</string>
+    <string name="anamp_folders">Папка и аккаунт</string>
+    <string name="anamp_actions">Добавить музыку</string>
+    <string name="anamp_pending">Импорты</string>
+    <string name="anamp_no_tracks">Сначала добавьте треки в очередь</string>
+    <string name="anamp_download_folder">Music/AnAmp · только загрузки</string>
+    <string name="anamp_online_section">Музыка онлайн</string>
+</resources>

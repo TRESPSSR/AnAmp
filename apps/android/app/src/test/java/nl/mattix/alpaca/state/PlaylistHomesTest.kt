@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import nl.mattix.alpaca.backend.mock.MockBackend
 import nl.mattix.alpaca.core.player.PlayerFacade
 import org.junit.Assert.assertEquals
@@ -21,11 +22,7 @@ import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/**
- * SAVE LIST and LOAD LIST each offer two homes for a playlist: Alpaca's
- * library and a file. The tests assert two options on each side, in the same
- * order, each reaching what it names.
- */
+/** Saving, opening and editing the same playlist library from the player and settings. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class PlaylistHomesTest {
@@ -80,12 +77,10 @@ class PlaylistHomesTest {
     }
 
     @Test
-    fun `loading offers the same two homes, in the same order`() {
-        ops.loadList {}
-
-        val sheet = requireNotNull(state.choiceSheet)
-        assertEquals("Load playlist", sheet.title)
-        assertEquals(listOf("Open from Alpaca", "Import from file…"), sheet.options.map { it.label })
+    fun `opening the collection requires no intermediate picker`() = runBlocking {
+        assertTrue(ops.savedPlaylists().isEmpty())
+        assertNull(state.choiceSheet)
+        assertNull(state.presetPicker)
     }
 
     @Test
@@ -121,68 +116,36 @@ class PlaylistHomesTest {
     }
 
     @Test
-    fun `opening from Alpaca lists what is saved here`() {
+    fun `the collection lists the same playlists saved by the player`() = runBlocking {
         lists.save("Road trip", queue.take(3))
-
-        ops.loadList {}
-        pick("Open from Alpaca")
-
-        val picker = requireNotNull(state.presetPicker) { "a picker of saved lists is shown" }
-        assertEquals("Open playlist", picker.title)
-        assertEquals(listOf("Road trip"), picker.entries.map { it.label })
+        assertEquals(listOf("Road trip"), ops.savedPlaylists().map { it.name })
     }
 
     @Test
-    fun `the open dialog deletes the picked list after asking, and stays open on the rest`() {
+    fun `deleting from the collection notifies the player once and leaves other lists`() = runBlocking {
         lists.save("Road trip", queue.take(3))
         lists.save("Gym", queue.take(1))
-        ops.loadList {}
-        pick("Open from Alpaca")
-        val picker = requireNotNull(state.presetPicker)
-
-        requireNotNull(picker.extra) { "the dialog has a Delete button" }.onPick(listOf("Gym"))
-
-        assertEquals("Delete Gym?", state.prompt?.title)
-        assertEquals("nothing is deleted before the answer", 2, lists.list().size)
-        assertTrue("the dialog is still open under the question", state.presetPicker === picker)
-
-        state.prompt?.onConfirm?.invoke()
-
-        assertNull(state.prompt)
-        assertEquals(listOf("Road trip"), lists.list().map { it.name })
-        assertEquals(listOf("Road trip"), state.presetPicker?.entries?.map { it.label })
+        assertTrue(ops.deleteSavedPlaylist("Gym"))
+        assertTrue(!ops.deleteSavedPlaylist("Gym"))
+        assertEquals(listOf("Road trip"), ops.savedPlaylists().map { it.name })
         assertEquals(listOf("Gym"), deleted)
     }
 
     @Test
-    fun `opening a saved list plays it instead of the queue`() {
+    fun `opening a saved list replaces the queue`() {
         lists.save("Road trip", queue.take(3))
-        ops.loadList {}
-        pick("Open from Alpaca")
-
-        requireNotNull(state.presetPicker).onConfirm(listOf("Road trip"))
-
+        ops.openSavedPlaylist("Road trip")
         assertEquals(3, backend.state.value.queue.size)
     }
 
     @Test
-    fun `with nothing saved the list says so rather than coming up blank`() {
-        ops.loadList {}
-        pick("Open from Alpaca")
-
-        val picker = requireNotNull(state.presetPicker)
-        assertTrue(picker.entries.isEmpty())
-        assertTrue(!picker.emptyMessage.isNullOrEmpty())
-    }
-
-    @Test
-    fun `importing from a file is the caller's picker, not a second sheet`() {
-        var asked = 0
-        ops.loadList { asked++ }
-        pick("Import from file…")
-
-        assertEquals(1, asked)
-        assertNull("no second sheet is shown", state.choiceSheet)
+    fun `saving or renaming over another playlist leaves both intact`() = runBlocking {
+        lists.save("Gym", queue.take(1))
+        assertTrue(ops.saveNewPlaylist("Road trip"))
+        assertTrue(!ops.saveNewPlaylist("Gym"))
+        assertTrue(!ops.renameSavedPlaylist("Road trip", "Gym"))
+        assertEquals(1, lists.load("Gym")?.size)
+        assertEquals(queue.size, lists.load("Road trip")?.size)
     }
 
     @Test

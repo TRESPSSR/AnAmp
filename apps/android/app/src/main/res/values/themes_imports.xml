@@ -1,34 +1,25 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.Eva" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#6CE49E</item>
-        <item name="colorOnPrimary">#042616</item>
-        <item name="colorSurface">#181C24</item>
-        <item name="colorOnSurface">#E6EEF5</item>
-        <item name="colorOnSurfaceVariant">#A3B1C2</item>
-        <item name="android:textColorPrimary">#E6EEF5</item>
-        <item name="android:textColorSecondary">#A3B1C2</item>
+<resources>
+    <style name="Theme.Eva.Imports" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/import_primary</item>
+        <item name="colorSurface">@color/import_surface</item>
+        <item name="colorOnSurface">@color/import_text</item>
+        <item name="android:windowBackground">@color/import_window</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Eva.Dialog</item>
-        <item name="android:windowBackground">#0A0D12</item>
-        <item name="android:fontFamily">monospace</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowFullscreen">true</item>
-        <item name="android:navigationBarColor">#00000000</item>
-        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="o_mr1">shortEdges</item>
-    </style>
-
-    <style name="Theme.Eva" parent="Base.Theme.Eva" />
-    <style name="Theme.Eva.Imports" parent="Base.Theme.Eva">
-        <item name="android:windowFullscreen">false</item>
-        <item name="android:statusBarColor">#12161E</item>
     </style>
     <style name="ThemeOverlay.Eva.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Eva.Dialog</item>
-        <item name="android:windowMinWidthMajor">92%</item>
-        <item name="android:windowMinWidthMinor">92%</item>
+        <item name="android:windowMinWidthMajor">90%</item>
+        <item name="android:windowMinWidthMinor">90%</item>
     </style>
     <style name="ShapeAppearanceOverlay.Eva.Dialog" parent="">
-        <item name="cornerFamily">cut</item>
-        <item name="cornerSize">2dp</item>
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
     </style>
+    <color name="import_primary">#245DD7</color>
+    <color name="import_surface">#FFFFFF</color>
+    <color name="import_text">#14161A</color>
+    <color name="import_window">#F7F8FA</color>
 </resources>

@@ -111,6 +111,15 @@ class WinampViewModel
         val welcome = WelcomeStore(app)
 
         val eqOps = EqOps(state, facade, presetStore, words)
+        private val displayPrefs = app.getSharedPreferences("anamp-display", 0)
+        private var fullscreen by androidx.compose.runtime.mutableStateOf(displayPrefs.getBoolean("fullscreen", false))
+        var playerFullscreen: Boolean
+            get() = fullscreen
+            set(value) {
+                fullscreen = value
+                displayPrefs.edit().putBoolean("fullscreen", value).apply()
+            }
+
         internal val anampProfiles by lazy { AnAmpProfiles(app, this) }
 
         /** Preferences > Effects. */

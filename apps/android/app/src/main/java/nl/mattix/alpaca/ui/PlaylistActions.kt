@@ -67,10 +67,6 @@ fun rememberPlaylistActions(vm: WinampViewModel): PlaylistMenuActions {
             }
             folderReplaces = false
         }
-    val playlistLoader =
-        rememberDocumentPicker(onUnavailable = noPicker) { uri ->
-            if (uri != null) vm.playlistFiles.import(uri)
-        }
     val playlistExporter =
         rememberDocumentCreator(PLAYLIST_MIME, onUnavailable = noPicker) { uri ->
             if (uri != null) vm.playlistFiles.exportTo(uri)
@@ -122,7 +118,7 @@ fun rememberPlaylistActions(vm: WinampViewModel): PlaylistMenuActions {
                 withLibrary { folderPicker(null) }
             },
             saveList = { vm.playlistFiles.saveList { name -> playlistExporter(name) } },
-            loadList = { vm.playlistFiles.loadList { playlistLoader(arrayOf("*/*")) } },
+            loadList = { vm.state.playlistTabsOpen = true },
         )
     }
 }
