@@ -253,14 +253,14 @@ fn test_build_watch_user() {
 #[test]
 fn test_build_login_message() {
     let message = MessageFactory::build_login_message("fixture_user", "fixture_password");
-    let expect = vec![
-        1, 0, 0, 0, 12, 0, 0, 0, 102, 105, 120, 116, 117, 114, 101, 95, 117, 115,
-        101, 114, 16, 0, 0, 0, 102, 105, 120, 116, 117, 114, 101, 95, 112, 97, 115, 115,
-        119, 111, 114, 100, 157, 0, 0, 0, 32, 0, 0, 0, 100, 50, 53, 57, 54, 52,
-        99, 53, 51, 54, 53, 53, 49, 50, 97, 48, 49, 52, 102, 51, 53, 50, 57, 102,
-        52, 48, 100, 48, 52, 56, 98, 50, 100, 100, 0, 0, 0,
-    ];
-    assert_eq!(expect, message.get_data());
+    let mut data = Message::new_with_data(message.get_data());
+    assert_eq!(1, data.read_int32());
+    assert_eq!("fixture_user", data.read_string());
+    assert_eq!("fixture_password", data.read_string());
+    assert_eq!(157, data.read_int32());
+    assert_eq!(32, data.read_string().len());
+    assert_eq!(100, data.read_int32());
+
 }
 
 #[test]

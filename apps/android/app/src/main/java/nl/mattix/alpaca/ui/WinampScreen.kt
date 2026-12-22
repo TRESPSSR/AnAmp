@@ -3,7 +3,8 @@
 package nl.mattix.alpaca.ui
 
 import android.app.Activity
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -43,6 +44,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
@@ -67,6 +69,7 @@ import nl.mattix.alpaca.skin.Skin
 import nl.mattix.alpaca.state.MenuAnchor
 import nl.mattix.alpaca.state.PickerPrompts
 import nl.mattix.alpaca.state.WinampState
+import nl.mattix.alpaca.state.VisPlugin
 import nl.mattix.alpaca.state.WinampViewModel
 import nl.mattix.alpaca.state.WindowStore
 import nl.mattix.alpaca.state.displayNameOf
@@ -312,16 +315,32 @@ internal fun PlayerSurface(
     Box(
         Modifier.fillMaxSize().pointerInput(vm, compact) {
             if (compact) return@pointerInput
-            var dragged = 0f
-            detectHorizontalDragGestures(
-                onDragStart = { dragged = 0f },
-                onDragEnd = {
-                    if (!vm.state.playerCovered && !vm.state.visualizerFullscreen && dragged <= -64.dp.toPx()) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                // The filled playlist consumes its drags. Watch for a left swipe across its
+                // body from the right side before the skin handles the move. The upper window
+                // controls and the bottom transport remain outside this gesture area.
+                val fromRight = down.position.x >= size.width * 0.62f
+                val inPlaylistArea = down.position.y in size.height * 0.45f..size.height * 0.82f
+                if (!fromRight || !inPlaylistArea) return@awaitEachGesture
+                val minDistance = 64.dp.toPx()
+                do {
+                    val pointers = awaitPointerEvent(PointerEventPass.Initial).changes
+                    val pointer = pointers.singleOrNull { it.id == down.id } ?: break
+                    val delta = pointer.position - down.position
+                    if (kotlin.math.abs(delta.y) > minDistance / 2) break
+                    if (pointer.pressed && delta.x < -minDistance &&
+                        !vm.state.playerCovered && !vm.state.visualizerFullscreen &&
+                        !vm.state.libraryOpen && vm.state.activeMenu == null
+                    ) {
+                        pointer.consume()
+                        if (vm.state.visPlugin != VisPlugin.Milkdrop) vm.presetOps.selectPlugin(VisPlugin.Milkdrop)
                         vm.presetOps.setWindowOpen(true)
                         vm.state.milkdropFullscreen = true
+                        break
                     }
-                },
-            ) { _, delta -> dragged += delta }
+                } while (pointer.pressed)
+            }
         },
     ) {
         // the fullscreen visualizer is drawn over every window and outside the insets the
