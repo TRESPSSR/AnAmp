@@ -3,6 +3,7 @@
 # for and which may depend on which.
 [workspace]
 resolver = "2"
+exclude = ["apps/android/import-native"]
 members = [
     "core/android",
     "core/app",

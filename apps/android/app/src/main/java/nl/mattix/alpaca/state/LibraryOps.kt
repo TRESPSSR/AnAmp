@@ -470,7 +470,7 @@ class LibraryOps(
 
     // --- open / navigate ---
 
-    fun open() {
+    fun open(find: Boolean = false) {
         // this can be called while a page is still loading (a library picked from the main
         // menu, a sign-in, a sign-out); that page is for the previous source
         abandonLoad()
@@ -485,7 +485,15 @@ class LibraryOps(
         // the tab it was left on may be one the new source does not have (the phone has no
         // FIND tab)
         if (category !in visibleCategories) category = visibleCategories.first()
-        if (category == Category.FIND) enterFind() else load(label(category)) { shelves.root(category, source) }
+        if (find && Category.FIND in visibleCategories) category = Category.FIND
+        when {
+            category == Category.FIND -> enterFind()
+            find && canSearch -> {
+                page = LibraryPage(label(category), "", emptyList())
+                enterSearch()
+            }
+            else -> load(label(category)) { shelves.root(category, source) }
+        }
     }
 
     /**

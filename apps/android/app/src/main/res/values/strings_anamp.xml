@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="anamp_star_skin">Star current skin</string>
+    <string name="anamp_unstar_skin">Unstar current skin</string>
+    <string name="anamp_random_skin">Random installed skin</string>
+    <string name="anamp_favorite_skins">Favorite skins</string>
+    <string name="anamp_widget_find">Find music in library</string>
+    <string name="anamp_import">Import music · Soulseek</string>
+    <string name="anamp_import_empty">Add at least one playable track to this import first.</string>
+    <string name="anamp_import_failed">Could not save the imported playlist.</string>
+    <string name="anamp_playlists">Saved playlists</string>
+    <string name="anamp_rename_playlist">Rename playlist</string>
+    <string name="anamp_rename_failed">Could not rename this playlist. Try a different name.</string>
+    <string name="anamp_save_queue">Save current queue</string>
+    <string name="anamp_profiles">Player profiles</string>
+    <string name="anamp_save_profile">Save player profile</string>
+    <string name="anamp_replace_profile">Replace the “%1$s” profile?</string>
+    <string name="anamp_visualizer">Fullscreen visualization</string>
+    <string name="anamp_previous">Previous track</string>
+    <string name="anamp_next">Next track</string>
+    <string name="anamp_play">Play</string>
+    <string name="anamp_pause">Pause</string>
+    <string name="anamp_close_visualizer">Close visualization</string>
+    <string name="anamp_provider_play">Play on source</string>
+    <string name="anamp_open_provider">Open in original service</string>
+    <string name="anamp_no_browser">No browser can open this link.</string>
+</resources>

@@ -3,6 +3,7 @@
 package nl.mattix.alpaca
 
 import android.app.Application
+import android.os.Build
 import nl.mattix.alpaca.backend.media3.Media3PlaybackHost
 import nl.mattix.alpaca.state.BuiltinSourceRegistry
 import nl.mattix.alpaca.state.PackSources
@@ -32,6 +33,7 @@ import kotlin.concurrent.thread
 class AlpacaApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        if (Build.VERSION.SDK_INT >= 28 && getProcessName() == "$packageName:imports") return
         PackSources.attach(this)
         BuiltinSourceRegistry.attach(this)
         ClassicBase.attach(this)

@@ -7,6 +7,8 @@ local.properties
 *.iml
 captures/
 .externalNativeBuild/
+import-native/**/target/
+import-native/target/
 .cxx/
 
 # the upload key and its passwords

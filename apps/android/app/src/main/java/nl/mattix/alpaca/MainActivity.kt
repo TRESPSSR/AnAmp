@@ -103,6 +103,14 @@ class MainActivity : ComponentActivity() {
      * passing through the player first.
      */
     private fun goWhereAsked(intent: android.content.Intent) {
+        intent.getStringExtra("import.playlist")?.let {
+            intent.removeExtra("import.playlist")
+            player.playlistFiles.openImport(it)
+        }
+        if (intent.getBooleanExtra(FIND_MUSIC, false)) {
+            intent.removeExtra(FIND_MUSIC)
+            player.libraryOps.open(find = true)
+        }
         val where = intent.getStringExtra(GO_TO) ?: return
         // spent on the way in, so a recreation inside this process cannot read
         // it a second time
@@ -204,6 +212,7 @@ class MainActivity : ComponentActivity() {
 
         /** The page of that screen, where it has pages. */
         const val GO_TO_PAGE = "nl.mattix.andamp.go_to_page"
+        internal const val FIND_MUSIC = "nl.mattix.alpaca.find_music"
     }
 }
 

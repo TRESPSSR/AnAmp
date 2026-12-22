@@ -115,6 +115,7 @@ class WidgetMenuActivity : ComponentActivity() {
                     folderPicker(null)
                 },
                 onOpen = { where -> open(where) },
+                onFindMusic = { open(Screen.PLAYER, findMusic = true) },
                 onExit = {
                     player.exit()
                     finish()
@@ -187,6 +188,7 @@ class WidgetMenuActivity : ComponentActivity() {
     private fun open(
         where: String?,
         page: String? = null,
+        findMusic: Boolean = false,
     ) {
         menu = null
         startActivity(
@@ -194,6 +196,7 @@ class WidgetMenuActivity : ComponentActivity() {
                 .putExtra(MainActivity.SHOW_THE_APP, true)
                 .putExtra(MainActivity.GO_TO, where)
                 .putExtra(MainActivity.GO_TO_PAGE, page)
+                .putExtra(MainActivity.FIND_MUSIC, findMusic)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
         )
         finish()

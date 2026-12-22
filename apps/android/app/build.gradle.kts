@@ -72,9 +72,9 @@ val storeSources = "src/store${store.replaceFirstChar { it.uppercase() }}/java"
  * ./gradlew :app:installDebug -Palpaca.id.suffix=.dev
  * ```
  *
- * installs `nl.mattix.andamp.dev`. It is for trying a change on such a phone. `:androidauto`
+ * installs `org.acoustixaudio.anamp.dev`. It is for trying a change on such a phone. `:androidauto`
  * reads the same property and then belongs to this second app. No release is built with it.
- * Its launcher name says the suffix ("Alpaca dev"), so it is told apart from the installed app.
+ * Its launcher name says the suffix ("AnAmp dev"), so it is told apart from the installed app.
  */
 val idSuffix: String? = (findProperty("alpaca.id.suffix") as String?)?.takeIf { it.isNotBlank() }
 
@@ -224,12 +224,43 @@ abstract class NamesNothing : DefaultTask() {
     private fun isZip(bytes: ByteArray) = bytes.take(4) == listOf<Byte>(0x50, 0x4B, 3, 4)
 }
 
+val importNdkVersion = "28.2.13676358"
+val importNative = rootProject.file("import-native")
+val importJniLibs = layout.buildDirectory.dir("import-native/jniLibs")
+val importSdk = providers.provider {
+    val properties = Properties()
+    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use(properties::load)
+    val sdk = properties.getProperty("sdk.dir") ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+    sdk?.let { File(it, "ndk/$importNdkVersion") }?.takeIf { it.isDirectory }
+        ?: System.getenv("ANDROID_NDK_HOME")?.let(::File)
+        ?: error("Install Android NDK $importNdkVersion and set ANDROID_HOME.")
+}
+val buildImportNative = tasks.register<Exec>("buildImportNative") {
+    description = "Builds the Soulseek import bridge for Android."
+    inputs.files(fileTree(importNative) { exclude("target/**") })
+    inputs.property("ndk", importSdk.map { it.absolutePath })
+    outputs.dir(importJniLibs)
+    val cargoBuildDir = layout.buildDirectory.dir("import-native/cargo")
+    val cargoBin = File(System.getenv("CARGO_HOME") ?: "${System.getProperty("user.home")}/.cargo", "bin")
+    environment("PATH", cargoBin.absolutePath + File.pathSeparator + System.getenv("PATH"))
+    doFirst {
+        commandLine(
+            "bash",
+            importNative.resolve("build-android.sh").absolutePath,
+            importSdk.get().absolutePath,
+            importJniLibs.get().asFile.absolutePath,
+            cargoBuildDir.get().asFile.absolutePath,
+        )
+    }
+}
+tasks.named("preBuild") { dependsOn(buildImportNative) }
+
 android {
     namespace = "nl.mattix.alpaca"
 
     defaultConfig {
-        // the id Play and installed phones know the app by, from when it was named Andamp
-        applicationId = "nl.mattix.andamp"
+        // Install AnAmp alongside the upstream player.
+        applicationId = "org.acoustixaudio.anamp"
         targetSdk = 36
         // release-please owns this line
         versionName = "0.17.0" // x-release-please-version
@@ -239,15 +270,12 @@ android {
         versionCode = versionCodeOf(versionName!!)
         idSuffix?.let { applicationIdSuffix = it }
         val suffixName = idSuffix?.trimStart('.')
-        manifestPlaceholders["appLabel"] = suffixName?.let { "Alpaca $it" } ?: "@string/app_name"
+        manifestPlaceholders["appLabel"] = suffixName?.let { "AnAmp $it" } ?: "@string/app_name"
     }
 
-    // One app, and no flavors. No source is compiled in: a source is an app the listener installed,
-    // and the player draws what it finds.
-    //
-    // This APK names no service. NamesNothing (wired below) reads the packaged APK back for the
-    // word, and NamesNoServiceTest reads what was compiled.
-    sourceSets.getByName("main").kotlin.srcDir(storeSources)
+    // Native source packs are discovered at runtime. Built-in imports read public catalog metadata.
+    sourceSets.getByName("main").kotlin.directories.add(storeSources)
+    sourceSets.getByName("main").jniLibs.directories.add(importJniLibs.get().asFile.path)
 
     signingConfigs {
         create("upload") {
@@ -302,16 +330,16 @@ androidComponents {
         val named = variant.name.replaceFirstChar { it.uppercase() }
         val apk =
             tasks.register<NamesNothing>("verify${named}ApkNamesNothing") {
-                description = "Reads the packaged $named APK for the name of the service this app leaves out."
+                description = "Reads the packaged $named APK for a bundled Spotify SDK package."
                 packages.from(variant.artifacts.get(SingleArtifact.APK))
-                word.set("spotify")
+                word.set("com/spotify/")
                 verdict.set(layout.buildDirectory.file("reports/names-nothing/${variant.name}-apk.txt"))
             }
         val bundle =
             tasks.register<NamesNothing>("verify${named}BundleNamesNothing") {
-                description = "Reads the packaged $named bundle for the name of the service this app leaves out."
+                description = "Reads the packaged $named bundle for a bundled Spotify SDK package."
                 packages.from(variant.artifacts.get(SingleArtifact.BUNDLE))
-                word.set("spotify")
+                word.set("com/spotify/")
                 verdict.set(layout.buildDirectory.file("reports/names-nothing/${variant.name}-bundle.txt"))
             }
         // The build no store hands out, read back for the library it leaves out: nothing in the APK,
@@ -341,6 +369,7 @@ androidComponents {
 }
 
 dependencies {
+    implementation("androidx.appcompat:appcompat:1.7.1")
     implementation(project(":core:model"))
     implementation(libs.compose.material.icons)
     implementation(project(":core:playback"))

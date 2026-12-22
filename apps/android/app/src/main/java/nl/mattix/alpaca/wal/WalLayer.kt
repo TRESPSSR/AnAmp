@@ -212,6 +212,7 @@ internal fun WalLayer(
     /** The surface's pixels per virtual pixel of the classic windows. */
     scale: Int,
     modifier: Modifier = Modifier,
+    visualizerHeight: Int = 0,
     companion: @Composable () -> Unit,
 ) {
     val surface = parts.surface
@@ -219,7 +220,10 @@ internal fun WalLayer(
         // Ignore the transient IME keyboard inset so opening a dialog with a text field never
         // shrinks the skin box and shifts the Main Window out of the stack.
         val box = WalPlacement.box(constraints.maxWidth, windowScreen(scale, state, includeIme = false), scale)
-        val fit = WalPlacement.fit(box, LocalDensity.current.density, state.sideways, parts.compact)
+        val fit =
+            WalPlacement.fit(box, LocalDensity.current.density, state.sideways, parts.compact).let {
+                it.copy(visualizerHeightPx = minOf(visualizerHeight, box.height / scale / 3) * scale)
+            }
         val drag = remember(surface) { WalDrag { sideways, move -> surface.places[sideways] = move } }
         val layout = surface.layout
         val fitted = layout?.takeIf { it.fit == fit }

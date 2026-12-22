@@ -14,6 +14,7 @@ import nl.mattix.alpaca.core.model.Track
 import nl.mattix.alpaca.core.model.Transport
 import nl.mattix.alpaca.core.player.PlayerFacade
 import java.time.LocalDate
+import org.acoustixaudio.eva.importer.ImportStore
 
 /**
  * The playlist's file operations: ADD > FILE and ADD > DIR, REM > MISC's dead-file sweep,
@@ -42,6 +43,59 @@ class PlaylistFileOps(
 ) {
     /** True when the device's audio library may be read; drives the permission prompt. */
     fun canReadLibrary() = library.hasPermission()
+
+    /** Accepts the selection from the import screen and opens it as a saved player playlist. */
+    internal fun openImport(id: String) {
+        if (!id.matches(Regex("[a-f0-9-]{36}"))) return
+        scope.launch {
+            val result =
+                withContext(io) {
+                    runCatching {
+                        ImportStore(app).use { imports ->
+                            val collection = imports.collectionByPlaylist(id)?.takeIf { it.published } ?: return@use null
+                            val tracks =
+                                imports.tracks(collection.id)
+                                    .filter { it.ready() }
+                                    .mapNotNull { row ->
+                                        val uri = Uri.parse(row.uri)
+                                        if (uri.scheme !in setOf("content", "file", "http", "https")) return@mapNotNull null
+                                        Track("import:${row.id}", row.artist, row.title, row.duration, uri = row.uri)
+                                    }
+                            if (tracks.isEmpty()) return@use emptyList()
+                            val label = "${collection.title.take(70)} · ${id.take(8)}"
+                            tracks.takeIf { listsLibrary.save(label, tracks) }
+                        }
+                    }.getOrNull()
+                }
+            when {
+                result == null -> importNotice(R.string.anamp_import_failed)
+                result.isEmpty() -> importNotice(R.string.anamp_import_empty)
+                else -> {
+                    facade.setQueue(result)
+                    app.getSharedPreferences("anamp-import-player", 0).edit().putString("current", id).apply()
+                }
+            }
+        }
+    }
+
+    private fun importNotice(message: Int) {
+        state.prompt = AmpPrompt(app.getString(R.string.anamp_import), app.getString(message), app.getString(android.R.string.ok), null) {
+            state.prompt = null
+        }
+    }
+
+    internal suspend fun savedPlaylists(): List<PlaylistLibrary.Entry> = withContext(io) { listsLibrary.list() }
+
+    internal fun openSavedPlaylist(name: String) {
+        scope.launch {
+            val tracks = withContext(io) { listsLibrary.load(name) } ?: return@launch
+            onListRead(tracks)
+            facade.setQueue(tracks)
+        }
+    }
+
+    internal suspend fun renameSavedPlaylist(from: String, to: String): Boolean =
+        withContext(io) { listsLibrary.rename(from, to.trim().take(80)) }
 
     /**
      * Re-finds restored rows whose uri does not open, once the library can be read.

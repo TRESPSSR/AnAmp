@@ -95,6 +95,13 @@ The ns-eel expression evaluator that AVS presets are scripted in.
 `visualizer/avs/src/main/cpp/CMakeLists.txt` and linked statically into
 `libalpaca_avs.so`. projectM's build uses its own vendored copy.
 
+## AnAmp music importer
+
+The music importer, its JNI bridge, and Soulseek workflow are adapted from the
+MIT-licensed anAMP 3.8 Android project. The vendored soulseek-rs-lib and other
+Rust dependency notices are included in `app/src/main/assets/LICENSE-imports.txt`.
+The native source and license are in `import-native/`.
+
 ## MilkDrop
 
 MilkDrop and MilkDrop 2 are by Ryan Geiss and originally shipped with Winamp. projectM

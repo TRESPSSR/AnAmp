@@ -111,6 +111,7 @@ class WinampViewModel
         val welcome = WelcomeStore(app)
 
         val eqOps = EqOps(state, facade, presetStore, words)
+        internal val anampProfiles by lazy { AnAmpProfiles(app, this) }
 
         /** Preferences > Effects. */
         val dspOps = DspOps(app, facade)

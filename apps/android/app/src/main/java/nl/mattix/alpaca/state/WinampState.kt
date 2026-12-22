@@ -523,6 +523,7 @@ class WinampState {
     // modals, rendered outside the skin canvases
     var activeMenu by mutableStateOf<AmpMenu?>(null)
     var namePrompt by mutableStateOf<NamePrompt?>(null)
+    var playlistTabsOpen by mutableStateOf(false)
 
     /** Winamp's preset dialogs: a titled list to load from or delete from. */
     var presetPicker by mutableStateOf<PresetPicker?>(null)

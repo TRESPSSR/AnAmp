@@ -27,6 +27,7 @@ fun widgetMenu(
     onOpenFolder: () -> Unit,
     /** Opens the app, at a named screen or at the player when null. */
     onOpen: (String?) -> Unit,
+    onFindMusic: (() -> Unit)? = null,
     onExit: () -> Unit,
 ): AmpMenu {
     val app =
@@ -45,10 +46,11 @@ fun widgetMenu(
         )
     return AmpMenu(
         vm.words.get(R.string.app_name),
-        listOf(
+        listOfNotNull(
             // the widget's own entries, at the top
             AmpMenuItem.Action(vm.words.get(R.string.menu_widget_settings), onClick = onWidgetSettings),
             AmpMenuItem.Action(vm.words.get(R.string.menu_open_alpaca)) { onOpen(null) },
+            onFindMusic?.let { AmpMenuItem.Action(vm.words.get(R.string.anamp_widget_find), onClick = it) },
             AmpMenuItem.Divider,
         ) + app.items.map { it.forTheWidget() },
         // there is no button to anchor to: a widget does not learn where the finger landed

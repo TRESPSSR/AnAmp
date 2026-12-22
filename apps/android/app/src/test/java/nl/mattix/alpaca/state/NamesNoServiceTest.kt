@@ -97,7 +97,7 @@ class NamesNoServiceTest {
      * A scan that read nothing would pass, so it must find [OURS].
      */
     @Test
-    fun `nothing the app ships names the service it leaves out`() {
+    fun `nothing the app ships contains the service SDK`() {
         val shipped =
             System
                 .getProperty("java.class.path")
@@ -108,7 +108,7 @@ class NamesNoServiceTest {
         val read = shipped.flatMap(::entriesIn)
         assertTrue("the scan finds the app's own classes in $shipped", read.any { it.name.endsWith(OURS) })
 
-        assertEquals("no shipped file names the service", emptyList<String>(), read.filter { it.naming }.map { it.name })
+        assertEquals("no shipped file contains the service SDK package", emptyList<String>(), read.filter { it.naming }.map { it.name })
     }
 
     /**
@@ -117,7 +117,7 @@ class NamesNoServiceTest {
      * locations for Robolectric in [TEST_CONFIG] on the test classpath.
      */
     @Test
-    fun `its manifest, resources and assets do not name the service`() {
+    fun `its manifest, resources and assets do not reference the service SDK package`() {
         val config = testConfig()
         val built =
             OUTPUTS.map { key ->
@@ -127,7 +127,7 @@ class NamesNoServiceTest {
         built.forEach { assertTrue("$it exists", it.exists()) }
 
         assertEquals(
-            "no shipped file names the service",
+            "no shipped file contains the service SDK package",
             emptyList<String>(),
             built.flatMap(::entriesIn).filter { it.naming }.map { it.name },
         )
@@ -205,7 +205,7 @@ class NamesNoServiceTest {
         const val CLIENT_PACKAGE = "nl/mattix/alpaca/backend/pack/"
 
         /** The word the scans look for. This test class does not ship. */
-        const val SERVICE = "spotify"
+        const val SERVICE = "com/spotify/"
 
         /** The same word two bytes a letter, the way UTF-16 little endian keeps it. */
         val WIDE = SERVICE.map { "$it\u0000" }.joinToString("")

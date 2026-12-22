@@ -22,6 +22,8 @@ internal data class WalFit(
      * more of the app behind it than it shows.
      */
     val compact: Boolean = false,
+    /** Space below a filled classic stack for the external visualization window, in device px. */
+    val visualizerHeightPx: Int = 0,
 )
 
 /**

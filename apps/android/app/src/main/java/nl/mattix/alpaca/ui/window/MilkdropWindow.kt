@@ -4,24 +4,44 @@ package nl.mattix.alpaca.ui.window
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import nl.mattix.alpaca.skin.Skin
+import nl.mattix.alpaca.R
+import nl.mattix.alpaca.core.model.Transport
+import kotlinx.coroutines.delay
 import nl.mattix.alpaca.state.PresetImport
 import nl.mattix.alpaca.state.VisPlugin
 import nl.mattix.alpaca.state.WinampState
@@ -66,6 +86,20 @@ fun milkdropHeight(
     frame: WindowFrame,
     contentH: Int = MILKDROP_CONTENT_H,
 ) = frame.chromeH + contentH
+
+/** Place the visualizer below the filled skin at the same width as the skin. */
+internal fun filledVisualizerBounds(
+    screen: WindowScreen,
+    stack: IntRect,
+    reservedHeight: Int,
+    frame: WindowFrame,
+): IntRect? {
+    val left = stack.left.coerceAtLeast(0)
+    val right = stack.right.coerceAtMost(screen.width)
+    val bottom = minOf(stack.bottom + reservedHeight, screen.safeBottom)
+    if (right - left <= frame.chromeW || bottom - stack.bottom <= frame.chromeH) return null
+    return IntRect(left, stack.bottom, right, bottom)
+}
 
 const val MILKDROP_TITLE = "Milkdrop"
 
@@ -115,17 +149,18 @@ fun MilkdropWindow(
     /** Its top-left corner until it is moved; see [FloatingSkinWindow]. */
     docked: IntOffset,
     modifier: Modifier = Modifier,
+    pinned: IntRect? = null,
 ) {
     val s = vm.state
     val density = LocalDensity.current
     val frame = frameFor(skin)
-    val contentH = milkdropContentH(s.milkdropSteps)
+    val contentH = pinned?.let { it.height - frame.chromeH } ?: milkdropContentH(s.milkdropSteps)
     val height = milkdropHeight(frame, contentH)
     BoxWithConstraints(modifier) {
         val screen = windowScreen(scale, s)
         // the width is limited to the screen's
         val cols = MILKDROP_WIDTH_STEPS.clamp(s.milkdropCols, screen.width)
-        val width = milkdropWidth(cols)
+        val width = pinned?.width ?: milkdropWidth(cols)
         val widgets = remember(vm, frame, width) { milkdropWidgets(vm, frame, width) }
         FloatingSkinWindow(
             id = WindowStore.MILKDROP,
@@ -133,10 +168,10 @@ fun MilkdropWindow(
             scale = scale,
             width = width,
             height = height,
-            offset = s.milkdropOffset,
-            docked = docked,
-            onMove = { s.milkdropOffset = it },
-            onResizeRaw = { grab ->
+            offset = if (pinned == null) s.milkdropOffset else null,
+            docked = pinned?.topLeft ?: docked,
+            onMove = { if (pinned == null) s.milkdropOffset = it },
+            onResizeRaw = if (pinned != null) null else { grab ->
                 // the height is capped at what fits between this window's top edge and the
                 // safe bottom
                 val topAtGrab = screen.topLeftOf(grab.atOffset, IntSize(grab.atWidth, grab.atHeight)).y
@@ -200,6 +235,7 @@ fun MilkdropSurface(
      * which only takes a tap and shows those problems below itself.
      */
     inWindow: Boolean = true,
+    fullscreen: Boolean = false,
 ) {
     val s: WinampState = vm.state
     // The player stays under the preset selector, so its window and the selector's preview
@@ -212,6 +248,13 @@ fun MilkdropSurface(
         }
     }
     val leads = !inWindow || !s.visualPreviewOpen
+    var controlsVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(controlsVisible) {
+        if (controlsVisible) {
+            delay(3500)
+            controlsVisible = false
+        }
+    }
     // Black under the engine's view: a TextureView draws nothing until its first frame,
     // and the window is translucent, so the wallpaper would show through until then.
     Box(modifier.background(Color.Black)) {
@@ -221,23 +264,62 @@ fun MilkdropSurface(
                 VisPlugin.Milkdrop -> MilkdropEngineView(vm, leads, canRest = inWindow)
             }
         }
-        if (inWindow) PresetNoticeLine(s, Modifier.align(Alignment.BottomStart))
+        if (inWindow && !fullscreen) PresetNoticeLine(s, Modifier.align(Alignment.BottomStart))
         // The gestures are on a layer above the engine's view: a pointerInput on the
         // AndroidView itself does not receive them.
         Box(
             Modifier
                 .matchParentSize()
-                .pointerInput(inWindow) {
+                .pointerInput(inWindow, fullscreen) {
                     if (inWindow) {
                         detectTapGestures(
-                            onTap = { s.visualCommands?.nextPreset() },
+                            onTap = {
+                                if (fullscreen) controlsVisible = !controlsVisible else s.visualCommands?.nextPreset()
+                            },
                             onDoubleTap = { s.milkdropFullscreen = !s.milkdropFullscreen },
                             onLongPress = { s.activeMenu = visualMenu(vm) },
                         )
                     } else {
                         detectTapGestures(onTap = { s.visualCommands?.nextPreset() })
                     }
+                }.pointerInput(fullscreen) {
+                    if (!fullscreen) return@pointerInput
+                    var x = 0f
+                    var y = 0f
+                    detectDragGestures(
+                        onDragStart = { x = 0f; y = 0f },
+                        onDragEnd = {
+                            val threshold = 48.dp.toPx()
+                            if (kotlin.math.abs(y) > kotlin.math.abs(x)) {
+                                if (y < -threshold) s.visualCommands?.nextPreset()
+                                if (y > threshold) s.visualCommands?.previousPreset()
+                            } else if (x > threshold) {
+                                s.milkdropFullscreen = false
+                            }
+                        },
+                    ) { change, delta ->
+                        change.consume()
+                        x += delta.x
+                        y += delta.y
+                    }
                 },
         )
+        if (fullscreen && controlsVisible) {
+            val playing = s.transport == Transport.Playing
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp)) {
+                FilledTonalIconButton(onClick = vm::previous) {
+                    Icon(Icons.Default.SkipPrevious, stringResource(R.string.anamp_previous))
+                }
+                FilledTonalIconButton(onClick = if (playing) vm::pause else vm::play) {
+                    Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, stringResource(if (playing) R.string.anamp_pause else R.string.anamp_play))
+                }
+                FilledTonalIconButton(onClick = vm::next) {
+                    Icon(Icons.Default.SkipNext, stringResource(R.string.anamp_next))
+                }
+                FilledTonalIconButton(onClick = { s.milkdropFullscreen = false }) {
+                    Icon(Icons.Default.Close, stringResource(R.string.anamp_close_visualizer))
+                }
+            }
+        }
     }
 }

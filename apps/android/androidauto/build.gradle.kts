@@ -35,7 +35,7 @@ fun versionCodeOf(name: String): Int {
  * gives a second id for trying a change beside the Alpaca a store installed; this app's own id
  * is that one with `.androidauto` after it (`RemoteWindowLink`). The id is still Andamp's.
  */
-val player = "nl.mattix.andamp" + (findProperty("alpaca.id.suffix") as String?).orEmpty()
+val player = "org.acoustixaudio.anamp" + (findProperty("alpaca.id.suffix") as String?).orEmpty()
 
 android {
     namespace = "nl.mattix.alpaca.androidauto"

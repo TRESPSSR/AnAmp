@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- What the launcher calls the app, under its icon and in the app list. -->
-    <string name="app_name" translatable="false">Alpaca</string>
+    <string name="app_name" translatable="false">AnAmp</string>
 </resources>

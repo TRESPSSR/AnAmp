@@ -3,6 +3,7 @@
 package nl.mattix.alpaca.ui
 
 import android.app.Activity
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -42,6 +43,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.dp
+import org.acoustixaudio.eva.importer.ImportActivity
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -96,12 +101,14 @@ import nl.mattix.alpaca.ui.window.SnapTicks
 import nl.mattix.alpaca.ui.window.SurfaceScreen
 import nl.mattix.alpaca.ui.window.WindowStacking
 import nl.mattix.alpaca.ui.window.classicMember
+import nl.mattix.alpaca.ui.window.filledVisualizerBounds
 import nl.mattix.alpaca.ui.window.frameFor
 import nl.mattix.alpaca.ui.window.heightOf
 import nl.mattix.alpaca.ui.window.milkdropContentH
 import nl.mattix.alpaca.ui.window.milkdropHeight
 import nl.mattix.alpaca.ui.window.unshadeEverything
 import nl.mattix.alpaca.ui.window.windowScreen
+import nl.mattix.alpaca.ui.menu.PlaylistTabsDialog
 import nl.mattix.alpaca.wal.WAL_LAYER_Z
 import nl.mattix.alpaca.wal.WalBundled
 import nl.mattix.alpaca.wal.WalClassicSync
@@ -197,6 +204,7 @@ internal fun WinampScreen(
     }
     val covered = here != null && here != Screen.PLAYER
     SideEffect { vm.state.playerCovered = covered }
+    if (vm.state.playlistTabsOpen) PlaylistTabsDialog(vm)
     Box(Modifier.fillMaxSize()) {
         // The player is drawn under the nav host rather than as one of its destinations: a
         // Material screen arrives over it and leaves to it, and the back gesture pulls a screen
@@ -291,6 +299,7 @@ internal fun PlayerSurface(
     /** Whether a modern skin keeps to its natural size instead of filling the screen, as over other apps. */
     compact: Boolean = false,
 ) {
+    val context = LocalContext.current
     // read when the menu is built, so a menu opened later sees the skin worn then
     val walNow by rememberUpdatedState(wal)
     // The clutter bar's D and the Options menu share this switch: a classic skin fills the
@@ -300,7 +309,21 @@ internal fun PlayerSurface(
         if (walNow?.classic == true) WalFilled.toggle(vm.getApplication())
     }
     SnapTicks(vm.state)
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier.fillMaxSize().pointerInput(vm, compact) {
+            if (compact) return@pointerInput
+            var dragged = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { dragged = 0f },
+                onDragEnd = {
+                    if (!vm.state.playerCovered && !vm.state.visualizerFullscreen && dragged <= -64.dp.toPx()) {
+                        vm.presetOps.setWindowOpen(true)
+                        vm.state.milkdropFullscreen = true
+                    }
+                },
+            ) { _, delta -> dragged += delta }
+        },
+    ) {
         // the fullscreen visualizer is drawn over every window and outside the insets the
         // windows are held inside
         val fullscreen = vm.state.visualizerFullscreen
@@ -349,6 +372,7 @@ internal fun PlayerSurface(
                         doubleSize,
                         modernPlayer = { walNow?.classic == false },
                         classicLook = { walNow?.takeIf { it.classic } },
+                        onImportMusic = { ImportActivity.open(context) },
                     )
                 val walParts =
                     wal?.let {
@@ -409,7 +433,7 @@ internal fun PlayerSurface(
             }
 
             // last in the box, so on top: over the windows and outside the inset they sit in
-            if (fullscreen) MilkdropSurface(vm, Modifier.fillMaxSize())
+            if (fullscreen) MilkdropSurface(vm, Modifier.fillMaxSize(), fullscreen = true)
         }
     }
 }
@@ -432,6 +456,7 @@ private fun mainMenuOpener(
     modernPlayer: () -> Boolean,
     /** The classic skin walkit draws, or null; asked each time the menu opens. */
     classicLook: () -> WalSurface?,
+    onImportMusic: () -> Unit,
 ): (anchor: MenuAnchor?, section: MenuBarSection?) -> Unit =
     { anchor, section ->
         val menu =
@@ -449,6 +474,7 @@ private fun mainMenuOpener(
                 modernPlayer = modernPlayer(),
                 section = section,
                 classicLook = classicLook(),
+                onImportMusic = onImportMusic,
             )
         vm.state.activeMenu = if (anchor == null) menu else menu.copy(anchor = anchor)
     }
@@ -475,6 +501,17 @@ private fun BoxWithConstraintsScope.PlayerWindows(
     val mainH = heightOf(MAIN_H, s.mainShaded)
     val eqH = heightOf(EQ_H, s.eqShaded)
     val milkdropH = milkdropHeight(frameFor(skin), milkdropContentH(s.milkdropSteps))
+    val fillStack = wal != null && wal.surface.classic && WalFilled.on && !s.sideways && !wal.compact
+    val reserve = if (fillStack && s.milkdropOn && !s.milkdropFullscreen) milkdropH else 0
+    val filledLayout = wal?.surface?.layout?.takeIf { it.filled && it.fit.visualizerHeightPx > 0 }
+    val pinnedVis =
+        if (reserve > 0 && filledLayout != null) {
+            s.windowRects[WindowStore.MAIN]?.let {
+                filledVisualizerBounds(screen, it, filledLayout.fit.visualizerHeightPx / scale, frameFor(skin))
+            }
+        } else {
+            null
+        }
     // where the windows sit until they are moved; a modern skin's stack takes the main window's place
     val walDock by rememberWalDock(wal?.surface)
     val classic =
@@ -503,6 +540,8 @@ private fun BoxWithConstraintsScope.PlayerWindows(
         libraryAccess,
         docked,
         wal,
+        reserve,
+        pinnedVis,
     )
 
     // over every window: a lens clipped to its own window would be cut off by
@@ -529,6 +568,8 @@ private fun FloatingWindows(
     docked: ClassicStack.Places,
     /** The modern skin shown in place of the main window, the equalizer and the playlist, or null. */
     wal: WalLayerParts?,
+    visualizerReserve: Int,
+    pinnedVis: IntRect?,
 ) {
     val s = vm.state
 
@@ -554,18 +595,19 @@ private fun FloatingWindows(
                     if (wal == null) {
                         loading()
                     } else {
-                        WalLayer(wal, s, scale, Modifier.fillMaxSize().zIndex(WAL_LAYER_Z), companion = loading)
+                        WalLayer(wal, s, scale, Modifier.fillMaxSize().zIndex(WAL_LAYER_Z), visualizerReserve, companion = loading)
                     }
                 }
 
                 WindowStore.MILKDROP -> {
-                    if (s.milkdropOn && !s.milkdropFullscreen) {
+                    if (s.milkdropOn && !s.milkdropFullscreen && (visualizerReserve == 0 || pinnedVis != null)) {
                         MilkdropWindow(
                             vm,
                             skin,
                             scale,
                             docked = docked.vis,
                             modifier = Modifier.fillMaxSize().zIndex(z),
+                            pinned = pinnedVis,
                         )
                     }
                 }

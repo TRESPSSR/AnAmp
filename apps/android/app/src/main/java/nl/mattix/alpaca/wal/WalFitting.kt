@@ -166,11 +166,12 @@ internal class WalFitting(
         val across = baseW.takeIf { it > 0 } ?: runtime.windowSize(main).first
         val tall = runtime.naturalStackSize(1, across)?.second ?: 0
         val wide = fit.widthPx.toFloat() / across
-        val scale = if (tall > 0) minOf(wide, fit.heightPx.toFloat() / tall) else wide
+        val height = (fit.heightPx - fit.visualizerHeightPx).coerceAtLeast(1)
+        val scale = if (tall > 0) minOf(wide, height.toFloat() / tall) else wide
         val left = WalScale.left(fit.widthPx.toFloat(), across, scale)
         filledPlace = WalScale.Place(scale, left, 0f)
         runtime.present {
-            it.copy(columns = 1, stretchLast = true, viewSize = across to (fit.heightPx / scale).toInt())
+            it.copy(columns = 1, stretchLast = true, viewSize = across to (height / scale).toInt())
         }
     }
 

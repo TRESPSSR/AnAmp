@@ -49,6 +49,7 @@ internal fun mainMenu(
      * skin is worn: Playlist Editor, Equalizer and Double Size then reach its own windows.
      */
     classicLook: WalSurface? = vm.skinOps.wal?.takeIf { it.classic },
+    onImportMusic: () -> Unit = {},
 ): AmpMenu {
     val skins = skinItems(vm, onPickSkin, onMuseum)
     val bookmarks = bookmarksMenu(vm)
@@ -101,6 +102,9 @@ internal fun mainMenu(
                 }
             },
             AmpMenuItem.Divider,
+            AmpMenuItem.Action(vm.words.get(R.string.anamp_import), needsTheApp = true, onClick = onImportMusic),
+            AmpMenuItem.Action(vm.words.get(R.string.anamp_playlists), needsTheApp = true) { vm.state.playlistTabsOpen = true },
+            AmpMenuItem.Submenu(vm.words.get(R.string.anamp_profiles), vm.anampProfiles.items(), needsTheApp = true),
             AmpMenuItem.Submenu(vm.words.get(R.string.menu_options), options),
             AmpMenuItem.Submenu(vm.words.get(R.string.menu_playback), playback),
             // every entry under it moves the player's own visualizer or opens the plug-in window,
@@ -333,6 +337,23 @@ internal fun skinItems(
     onMuseum: () -> Unit,
 ): List<AmpMenuItem> =
     buildList {
+        val ops = vm.skinOps
+        val current = ops.currentId
+        val starred = ops.isFavorite(current)
+        val saved = vm.state.skinEntries.filter { ops.isFavorite(it.id) }
+        add(
+            AmpMenuItem.Action(vm.words.get(if (starred) R.string.anamp_unstar_skin else R.string.anamp_star_skin)) {
+                ops.toggleFavorite(current)
+            },
+        )
+        add(
+            AmpMenuItem.Submenu(
+                vm.words.get(R.string.anamp_favorite_skins),
+                saved.map { entry -> AmpMenuItem.Action(entry.label(vm.words)) { ops.apply(entry.id) } },
+                enabled = saved.isNotEmpty(),
+            ),
+        )
+        add(AmpMenuItem.Action(vm.words.get(R.string.anamp_random_skin), enabled = vm.state.skinEntries.size > 1, onClick = ops::randomSkin))
         add(
             AmpMenuItem.Action(vm.words.get(R.string.menu_skin_browser), needsTheApp = true) {
                 vm.state.skinManagerOpen = true

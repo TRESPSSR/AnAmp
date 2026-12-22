@@ -22,6 +22,11 @@
       install links, and update checks for installed sources.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!--
       How a separately installed source is found. Since Android 11 a package
@@ -101,6 +106,25 @@
           ending in .wsz or .wal, and only to open, so Alpaca stays out of the share sheet of
           every zip. See SkinImportActivity for why this is not MainActivity.
         -->
+        <activity
+            android:name="org.acoustixaudio.eva.importer.CatalogPlayerActivity"
+            android:exported="false" />
+        <activity
+            android:name="org.acoustixaudio.eva.importer.ImportActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Eva.Imports"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name="org.acoustixaudio.eva.importer.VkImportActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Eva.Imports"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name="org.acoustixaudio.eva.importer.ImportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:process=":imports" />
+
         <activity
             android:name=".SkinImportActivity"
             android:exported="true"

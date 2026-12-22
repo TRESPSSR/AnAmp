@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="anamp_star_skin">Добавить текущий скин в избранное</string>
+    <string name="anamp_unstar_skin">Убрать текущий скин из избранного</string>
+    <string name="anamp_random_skin">Случайный из установленных скинов</string>
+    <string name="anamp_favorite_skins">Избранные скины</string>
+    <string name="anamp_widget_find">Найти музыку в библиотеке</string>
+    <string name="anamp_import">Импорт музыки · Soulseek</string>
+    <string name="anamp_import_empty">Сначала добавьте в этот импорт хотя бы один доступный трек.</string>
+    <string name="anamp_import_failed">Не удалось сохранить импортированный плейлист.</string>
+    <string name="anamp_playlists">Сохранённые плейлисты</string>
+    <string name="anamp_rename_playlist">Переименовать плейлист</string>
+    <string name="anamp_rename_failed">Не удалось переименовать плейлист. Попробуйте другое имя.</string>
+    <string name="anamp_save_queue">Сохранить текущую очередь</string>
+    <string name="anamp_profiles">Профили плеера</string>
+    <string name="anamp_save_profile">Сохранить профиль плеера</string>
+    <string name="anamp_replace_profile">Заменить профиль «%1$s»?</string>
+    <string name="anamp_visualizer">Полноэкранная визуализация</string>
+    <string name="anamp_previous">Предыдущий трек</string>
+    <string name="anamp_next">Следующий трек</string>
+    <string name="anamp_play">Воспроизвести</string>
+    <string name="anamp_pause">Пауза</string>
+    <string name="anamp_close_visualizer">Закрыть визуализацию</string>
+    <string name="anamp_provider_play">Воспроизвести в сервисе</string>
+    <string name="anamp_open_provider">Открыть в исходном сервисе</string>
+    <string name="anamp_no_browser">Нет браузера для открытия ссылки.</string>
+</resources>

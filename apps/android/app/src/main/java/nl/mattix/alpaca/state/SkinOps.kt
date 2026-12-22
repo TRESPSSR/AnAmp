@@ -96,6 +96,22 @@ class SkinOps internal constructor(
     var currentId by mutableStateOf(SkinEntry.BASE_ID)
         private set
 
+    private val favoritePrefs by lazy { context.getSharedPreferences("anamp-skin-favorites", Context.MODE_PRIVATE) }
+    private var favorites by mutableStateOf<Set<String>?>(null)
+
+    internal fun isFavorite(id: String): Boolean = id in (favorites ?: favoritePrefs.getStringSet("ids", emptySet()).orEmpty())
+
+    internal fun toggleFavorite(id: String) {
+        val before = favorites ?: favoritePrefs.getStringSet("ids", emptySet()).orEmpty()
+        val updated = if (id in before) before - id else before + id
+        favorites = updated
+        favoritePrefs.edit().putStringSet("ids", updated).apply()
+    }
+
+    internal fun randomSkin() {
+        state.skinEntries.filter { it.id != currentId }.randomOrNull()?.let { apply(it.id) }
+    }
+
     /** The skin picked for the home screen widget, or null when it follows the player; see [SkinLibrary.widgetSkin]. */
     var widgetSkin by mutableStateOf<String?>(null)
         private set

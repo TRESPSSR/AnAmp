@@ -1,0 +1,18 @@
+[package]
+name = "amp-import"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+soulseek-rs-lib = { path = "vendor/soulseek-rs-lib-7.1.0" }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "debuginfo"
