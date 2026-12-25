@@ -76,13 +76,17 @@ internal fun PlaylistTabs(vm: WinampViewModel, style: PleditStyle, modifier: Mod
                 tab(label, selected, hold = {
                     if (key.startsWith(PlayerTabs.NAMED)) menu = name
                     else if (key == PlayerTabs.STREAM) OnlineMusic.open(OnlineService.YOUTUBE)
+                    else if (key == PlayerTabs.DOWNLOADS) {
+                        OnlineMusic.showDownloads = true
+                        OnlineMusic.open(OnlineService.YOUTUBE)
+                    }
                     else vm.state.playlistTabsOpen = true
                 }) {
                     vm.state.selectedRows = emptySet()
                     vm.state.playlistScroll = 0
                     when {
                         key == PlayerTabs.STREAM && (selected || tabs.rows(key).isEmpty()) -> OnlineMusic.open(OnlineService.YOUTUBE)
-                        key == PlayerTabs.DOWNLOADS && tabs.rows(key).isEmpty() -> {
+                        key == PlayerTabs.DOWNLOADS && (selected || tabs.rows(key).isEmpty()) -> {
                             OnlineMusic.showDownloads = true
                             OnlineMusic.open(OnlineService.YOUTUBE)
                         }

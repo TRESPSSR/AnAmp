@@ -7,11 +7,16 @@
     <string name="ytd_new">New offline playlist</string>
     <string name="ytd_all">Download all</string>
     <string name="ytd_count">Download %1$d tracks?</string>
-    <string name="ytd_note">Audio is saved inside AnAmp on this device. Downloads use your current connection and are removed if you uninstall AnAmp.</string>
-    <string name="ytd_empty">Tap the download arrow beside a song to listen offline. Saved audio stays in AnAmp on this device.</string>
     <string name="ytd_progress">Downloading %1$d of %2$d</string>
     <string name="ytd_failed">Could not download %1$d tracks. Check availability, storage and connection.</string>
     <string name="ytd_ready">Saved to Downloads · %1$d</string>
     <string name="ytd_stream">Streaming · %1$d</string>
     <string name="ytd_stream_empty">Play a song or use its menu to add it to the YouTube queue.</string>
+    <string name="ytd_choose">Choose music folder</string>
+    <string name="ytd_access">Allow read and write access to your music folder to continue.</string>
+    <string name="ytd_copy">Copy previous downloads to music folder (%1$d)</string>
+    <string name="ytd_add">Add to offline playlist</string>
+    <string name="ytd_added">Added to %1$s</string>
+    <string name="ytd_note">Audio is saved in YouTube inside your music folder. Files stay on the device after uninstalling AnAmp. Your current connection will be used.</string>
+    <string name="ytd_empty">Tap the arrow beside a song to save it in your music folder. Use the playlist button on a download to add it to an offline playlist.</string>
 </resources>

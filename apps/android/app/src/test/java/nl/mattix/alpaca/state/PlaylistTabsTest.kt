@@ -86,6 +86,39 @@ class PlaylistTabsTest {
         assertNull(PlaylistLibrary(File(temp.root, "playlists")).load("Saved"))
     }
 
+    @Test fun sharedDownloadCanJoinAnyPlaylistWithoutChangingPlayback() = runBlocking {
+        val it = tabs(listOf(local))
+        val shared = offline.copy(uri = "content://provider/tree/Music/document/Song.webm")
+        val lists = PlaylistLibrary(File(temp.root, "playlists"))
+        it.downloaded(offline)
+        it.downloaded(shared)
+        assertEquals(listOf(shared), it.rows(PlayerTabs.DOWNLOADS))
+        it.addStream(listOf(stream), 0)
+        assertTrue(it.newOffline("Mix", local))
+        assertTrue(it.addOffline(PlayerTabs.NAMED + "Mix", shared))
+        assertTrue(it.addOffline(PlayerTabs.NAMED + "Mix", shared))
+        assertTrue(it.addOffline(PlayerTabs.LOCAL, shared))
+        assertFalse(it.addOffline(PlayerTabs.STREAM, shared))
+        assertFalse(it.addOffline(PlayerTabs.NAMED + "Missing", shared))
+        assertFalse(it.addOffline(PlayerTabs.LOCAL, stream))
+        assertEquals(stream, it.state.value.currentTrack)
+        assertEquals(listOf(local.uri, shared.uri), lists.load("Mix")?.map { row -> row.uri })
+        it.select(PlayerTabs.LOCAL)
+        assertEquals(listOf(local, shared), it.state.value.queue)
+        it.select(PlayerTabs.NAMED + "Mix")
+        assertEquals(shared.uri, it.state.value.queue.last().uri)
+    }
+
+    @Test fun folderNamesAreReadableAndBounded() {
+        assertEquals("artist - song.webm", SharedMusic.filename(local, "webm"))
+        val dirty = local.copy(artist = "../unsafe", title = "a:b?c/d")
+        assertEquals("_unsafe - a_b_c_d.m4a", SharedMusic.filename(dirty, "m4a"))
+        val long = SharedMusic.filename(local.copy(title = "音🎵".repeat(120)), "webm")
+        assertTrue(long.toByteArray().size <= 215)
+        assertFalse(long.contains('?'))
+        assertTrue(FolderScan.isAudio(FolderScan.Doc("a", long, "application/octet-stream")))
+    }
+
     @Test fun rejectsInvalidSources() {
         val it = tabs(listOf(local))
         it.addStream(listOf(stream.copy(uri = "youtube:../../track")), 0)

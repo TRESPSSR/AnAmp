@@ -204,6 +204,7 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
             if (radioSeed != null) AssistChip(onClick = { radio(radioSeed) },
                 label = { Text(stringResource(R.string.yt_radio)) })
         }
+        DownloadFolder(download, offline, downloaded)
         DownloadsProgress(download, offline, ::openDownloads)
         if (loading && !showQueue && !offline) LinearProgressIndicator(Modifier.fillMaxWidth())
         key(query, attempt, showQueue, offline, library, personal, session.account) {
@@ -323,6 +324,7 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                                 val sec = track.durationMs / 1000
                                 Detail(track.artist + if (sec > 0) "  ·  ${sec / 60}:${(sec % 60).toString().padStart(2, '0')}" else "")
                             }
+                            if (offline) AddOfflineButton(tabs, track)
                             if (yt && session.data != null) {
                                 val liked = track.uri in session.data?.likedUris.orEmpty()
                                 IconButton(enabled = !session.busy, onClick = { session.update { it.toggle(track) } }) {

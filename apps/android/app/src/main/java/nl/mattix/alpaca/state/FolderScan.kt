@@ -82,5 +82,5 @@ object FolderScan {
     // .mp4 is absent: it is usually a video container, and an audio-only mp4 reports an
     // audio/ MIME type
     private val AUDIO_EXTENSIONS =
-        listOf(".mp3", ".m4a", ".m4b", ".aac", ".ogg", ".oga", ".opus", ".flac", ".wav", ".wma", ".mka", ".mid")
+        listOf(".mp3", ".m4a", ".m4b", ".aac", ".ogg", ".oga", ".opus", ".flac", ".wav", ".wma", ".mka", ".mid", ".webm")
 }

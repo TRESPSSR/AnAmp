@@ -196,10 +196,45 @@ internal class PlayerTabs(
     fun downloaded(track: Track) {
         if (track.youtubeRow() || track.uri == null) return
         val old = rows(DOWNLOADS)
-        if (old.any { it.id == track.id }) return
-        val next = old + track
-        if (selected == DOWNLOADS) player.enqueue(listOf(track))
+        val index = old.indexOfFirst { it.id == track.id }
+        if (index >= 0 && old[index].uri == track.uri) return
+        val next = if (index < 0) old + track else old.toMutableList().apply { set(index, track) }
+        if (selected == DOWNLOADS) {
+            if (index < 0) player.enqueue(listOf(track)) else player.setQueue(next, state.value.currentIndex)
+        }
         keep(DOWNLOADS, PlaylistCodec.Saved(next, if (selected == DOWNLOADS) state.value.currentIndex else memory[DOWNLOADS]?.currentIndex ?: 0))
+    }
+
+    /** Append without switching tabs or interrupting playback. */
+    suspend fun addOffline(key: String, track: Track): Boolean {
+        if (track.youtubeRow() || track.uri == null || key != LOCAL && !key.startsWith(NAMED)) return false
+        if (key == selected) {
+            if (state.value.queue.none { it.uri == track.uri }) enqueue(listOf(track))
+            return true
+        }
+        if (key == LOCAL) {
+            val current = memory[key] ?: return false
+            if (current.tracks.none { it.uri == track.uri }) keep(key, current.copy(tracks = current.tracks + track))
+            return true
+        }
+        val name = key.removePrefix(NAMED)
+        if (name !in names) return false
+        // Serialize the append with any pending edits to the same list.
+        val done = CompletableDeferred<List<Track>?>()
+        writes.send {
+            done.complete(runCatching { lists.appendLocal(name, track) }.getOrNull())
+        }
+        val result = done.await() ?: return false
+        if (key == selected && state.value.queue.none { it.uri == track.uri }) player.enqueue(listOf(track))
+        memory[key] = PlaylistCodec.Saved(result, memory[key]?.currentIndex ?: 0)
+        return true
+    }
+
+    suspend fun newOffline(name: String, track: Track): Boolean {
+        if (track.youtubeRow() || track.uri == null) return false
+        val saved = withContext(io) { lists.saveNew(name, listOf(track)) }
+        if (saved) refresh()
+        return saved
     }
 
     private fun addMissingStreams(streams: List<Track>) {
@@ -264,9 +299,13 @@ internal class PlayerTabs(
         const val DOWNLOADS = "downloads"
         const val NAMED = "list:"
         fun saved(context: Context): Set<String>? = runCatching {
-            // Only the local tab can hold document grants. Downloads are app-private.
-            val file = File(context.filesDir, "player-tabs/$LOCAL.m3u")
-            if (!file.exists()) emptySet() else PlaylistCodec.decode(file.readText()).tracks.mapNotNull { it.uri }.toSet()
+            val held = mutableSetOf<String>()
+            SharedMusic.selected(context)?.let { held.add(it.toString()) }
+            for (key in listOf(LOCAL, DOWNLOADS)) {
+                val file = File(context.filesDir, "player-tabs/$key.m3u")
+                if (file.exists()) PlaylistCodec.decode(file.readText()).tracks.mapNotNullTo(held) { it.uri }
+            }
+            held
         }.getOrNull()
     }
 }

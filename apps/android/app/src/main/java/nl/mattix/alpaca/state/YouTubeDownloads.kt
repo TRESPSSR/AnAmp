@@ -33,6 +33,7 @@ internal data class DownloadState(
     val total: Int = 0,
     val failures: List<Track> = emptyList(),
     val stopped: Boolean = false,
+    val needsFolder: Boolean = false,
 )
 
 internal object YouTubeDownloads {
@@ -63,10 +64,22 @@ internal object YouTubeDownloads {
         status.value = status.value.copy(pending = emptySet(), current = "", stopped = true)
     }
 
+    private fun requireFolder(song: Track? = null) {
+        val old = status.value
+        status.value = old.copy(needsFolder = true, pending = emptySet(), current = "",
+            failures = old.failures + listOfNotNull(song) + waiting)
+        waiting.clear()
+    }
+
     suspend fun run(service: YouTubeDownloadService) {
         worker = service
         try {
             val tabs = PlaybackRoot.backend(service) as PlayerTabs
+            val tree = withContext(Dispatchers.IO) { runCatching { SharedMusic.selected(service) }.getOrNull() }
+            if (tree == null) {
+                requireFolder()
+                return
+            }
             withContext(Dispatchers.IO) {
                 File(service.noBackupFilesDir, "youtube-audio").listFiles()
                     ?.filter { it.extension == "part" }?.forEach { it.delete() }
@@ -79,12 +92,18 @@ internal object YouTubeDownloads {
                 service.update(status.value)
                 val local = try {
                     withContext(Dispatchers.IO) {
-                        fetchAudio(service, song, YouTubeAudio()) { percent ->
+                        fetchAudio(service, tree, song, YouTubeAudio()) { percent ->
                             service.progress(percent)
                         }
                     }
                 } catch (e: CancellationException) {
                     throw e
+                } catch (_: FolderRequired) {
+                    requireFolder(song)
+                    return
+                } catch (_: SecurityException) {
+                    requireFolder(song)
+                    return
                 } catch (_: Exception) {
                     // A manual retry must request a fresh media URL.
                     null
@@ -140,16 +159,20 @@ private fun verifiedDuration(file: File): Long {
     } finally { extractor.release() }
 }
 
-private suspend fun fetchAudio(context: Context, track: Track, audio: YouTubeAudio, progress: (Int) -> Unit): Track {
+private suspend fun fetchAudio(context: Context, tree: Uri, track: Track, audio: YouTubeAudio, progress: (Int) -> Unit): Track {
     val uri = requireNotNull(track.uri)
     require(track.youtubeRow())
     val id = uri.substringAfter(':')
     val folder = File(context.noBackupFilesDir, "youtube-audio").apply { mkdirs() }
-    fun local(file: File, duration: Long) = track.copy(id = "offline:$id", uri = Uri.fromFile(file).toString(),
-        durationMs = duration.takeIf { it > 0 } ?: track.durationMs, isStream = false, artworkUri = null)
+    suspend fun publish(file: File, ext: String, duration: Long): Track {
+        val local = track.copy(id = "offline:$id", durationMs = duration.takeIf { it > 0 } ?: track.durationMs,
+            isStream = false, artworkUri = null)
+        val target = SharedMusic.publish(context, tree, local, file, ext)
+        return local.copy(uri = target.toString())
+    }
     for (ext in listOf("webm", "m4a")) {
         val file = File(folder, "$id.$ext")
-        if (file.isFile) runCatching { verifiedDuration(file) }.getOrNull()?.let { return local(file, it) }
+        if (file.isFile) runCatching { verifiedDuration(file) }.getOrNull()?.let { return publish(file, ext, it) }
     }
     val stream = audio.resolve(uri) ?: throw IOException()
     require(isAudioUrl(stream.url))
@@ -179,9 +202,7 @@ private suspend fun fetchAudio(context: Context, track: Track, audio: YouTubeAud
         job.ensureActive()
         val duration = verifiedDuration(partial)
         val header = partial.inputStream().use { it.read() }
-        val target = File(folder, "$id." + if (header == 0x1a) "webm" else "m4a")
-        if (!partial.renameTo(target)) throw IOException()
-        return local(target, duration)
+        return publish(partial, if (header == 0x1a) "webm" else "m4a", duration)
     } finally { partial.delete() }
 }
 

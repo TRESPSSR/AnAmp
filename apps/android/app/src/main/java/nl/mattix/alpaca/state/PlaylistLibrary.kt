@@ -53,6 +53,19 @@ class PlaylistLibrary(
         return save(title, tracks)
     }
 
+    @Synchronized
+    internal fun appendLocal(name: String, track: Track): List<Track>? {
+        val file = fileFor(name)
+        if (!file.isFile || track.youtubeRow() || track.uri == null) return null
+        val text = file.readText()
+        val saved = PlaylistCodec.decode(text)
+        if (saved.tracks.any { it.youtubeRow() } || saved.tracks.isEmpty() && !text.startsWith(PlaylistCodec.HEADER)) return null
+        if (saved.tracks.any { it.uri == track.uri }) return saved.tracks
+        val next = saved.copy(tracks = saved.tracks + track)
+        file.writeAtomically(PlaylistCodec.encode(next))
+        return next.tracks
+    }
+
     fun load(name: String): List<Track>? =
         runCatching { PlaylistCodec.decode(fileFor(name).readText()).tracks }
             .getOrNull()

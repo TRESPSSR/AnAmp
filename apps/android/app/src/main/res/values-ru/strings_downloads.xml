@@ -7,11 +7,16 @@
     <string name="ytd_new">Новый офлайн-плейлист</string>
     <string name="ytd_all">Скачать всё</string>
     <string name="ytd_count">Скачать треки (%1$d)?</string>
-    <string name="ytd_note">Музыка сохраняется в AnAmp на этом устройстве. Загрузка идёт по текущей сети. При удалении приложения файлы будут удалены.</string>
-    <string name="ytd_empty">Нажмите стрелку рядом с треком, чтобы слушать без интернета. Файлы хранятся в AnAmp на этом устройстве.</string>
     <string name="ytd_progress">Загрузка %1$d из %2$d</string>
     <string name="ytd_failed">Не удалось скачать треки (%1$d). Проверьте доступность музыки, память и подключение.</string>
     <string name="ytd_ready">В загрузках · %1$d</string>
     <string name="ytd_stream">Онлайн · %1$d</string>
     <string name="ytd_stream_empty">Включите трек или добавьте его в очередь YouTube через меню.</string>
+    <string name="ytd_choose">Выбрать папку музыки</string>
+    <string name="ytd_access">Разрешите чтение и запись в папку музыки, чтобы продолжить.</string>
+    <string name="ytd_copy">Скопировать прежние загрузки в папку музыки (%1$d)</string>
+    <string name="ytd_add">Добавить в офлайн-плейлист</string>
+    <string name="ytd_added">Добавлено в «%1$s»</string>
+    <string name="ytd_note">Музыка сохранится в подпапку YouTube выбранной папки и останется на устройстве после удаления AnAmp. Будет использовано текущее подключение.</string>
+    <string name="ytd_empty">Нажмите стрелку рядом с треком, чтобы сохранить его в папку музыки. Значок плейлиста рядом с загрузкой добавит её в офлайн-плейлист.</string>
 </resources>
