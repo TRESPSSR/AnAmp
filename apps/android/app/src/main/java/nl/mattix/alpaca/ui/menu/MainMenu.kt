@@ -89,6 +89,10 @@ internal fun mainMenu(
                     AmpMenuItem.Action(vm.words.get(R.string.menu_play_file), onClick = onOpenFile),
                     AmpMenuItem.Action(vm.words.get(R.string.menu_play_directory), onClick = onOpenFolder),
                     AmpMenuItem.Divider,
+                    AmpMenuItem.Action("YouTube Music", needsTheApp = true) {
+                        nl.mattix.alpaca.state.OnlineMusic.open(nl.mattix.alpaca.state.OnlineService.YOUTUBE)
+                    },
+                    AmpMenuItem.Divider,
                     // Winamp lists them here to play one straight off - the
                     // bookmarks only, not the two entries that manage them
                     AmpMenuItem.Submenu(vm.words.get(R.string.menu_bookmark), bookmarkList(vm)),

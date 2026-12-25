@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import nl.mattix.alpaca.R
 import nl.mattix.alpaca.mobile.AlpacaDialogCard
-import nl.mattix.alpaca.mobile.AlpacaMobileTheme
+import nl.mattix.alpaca.ui.AnAmpTheme
 import nl.mattix.alpaca.mobile.AlpacaSecondaryButton
 import nl.mattix.alpaca.mobile.AlpacaTokens
 import nl.mattix.alpaca.mobile.LocalAlpacaPalette
@@ -55,7 +55,7 @@ fun SkinSettingsBody(
     onDismiss: () -> Unit,
 ) {
     val (subtitle, rows) = settingRows(options)
-    AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
+    AnAmpTheme(darkTheme = isSystemInDarkTheme()) {
         val palette = LocalAlpacaPalette.current
         AlpacaDialogCard(
             title = stringResource(R.string.menu_skin_settings),

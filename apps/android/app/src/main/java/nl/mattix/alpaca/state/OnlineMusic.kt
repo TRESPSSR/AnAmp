@@ -71,12 +71,16 @@ internal enum class OnlineService(val label: String, val address: Regex) {
     }
 }
 
-// Public catalog access is ready without an account. Playback remains in a visible provider player.
+// The mixed queue owns YouTube playback. Only the Yandex widget belongs to the catalog.
 internal class OnlineSource(val service: OnlineService) : ExtraSource {
     override val source = MusicSource(service.name, service.label)
     override fun signedIn(context: Context) = true
     override fun accountChanges(context: Context) = flowOf(SourceStanding.READY)
-    override fun backend(context: Context, scope: CoroutineScope) = OnlineBackend(service)
+    override fun backend(context: Context, scope: CoroutineScope): nl.mattix.alpaca.core.playback.PlaybackBackend =
+        when (service) {
+            OnlineService.YOUTUBE -> nl.mattix.alpaca.backend.media3.streamMedia3Backend(context, scope, YouTubeAudio()::resolve)
+            OnlineService.YANDEX -> OnlineBackend(service)
+        }
     override fun browse(context: Context) = object : BrowseSource {
         override val capabilities = BrowseCapabilities(hasArtists = false, hasAlbums = false, canSearch = true, hasCatalogue = true)
         override val available = true
@@ -95,7 +99,7 @@ internal class OnlineSource(val service: OnlineService) : ExtraSource {
 
     @Composable override fun Warning(signedIn: Boolean): String? = null
     @Composable override fun Page(onSignedIn: () -> Unit, onSignedOut: () -> Unit) {
-        Text(stringResource(R.string.online_guest))
+        Text(stringResource(if (service == OnlineService.YOUTUBE) R.string.yt_guest else R.string.online_guest))
         TextButton(onClick = { OnlineMusic.open(service) }) { Text(stringResource(R.string.anamp_browse, service.label)) }
     }
 }
@@ -104,7 +108,10 @@ internal object OnlineMusic {
     val sources = OnlineService.entries.map(::OnlineSource)
     var catalog by mutableStateOf<OnlineService?>(null)
     var active by mutableStateOf<OnlineBackend?>(null)
-    fun open(service: OnlineService) { catalog = service }
+    fun open(service: OnlineService) {
+        if (active?.service != service) active?.hide()
+        catalog = service
+    }
     @JvmStatic fun supports(id: String?): Boolean =
         id != null && OnlineService.entries.any { it.address.matches(id) }
 

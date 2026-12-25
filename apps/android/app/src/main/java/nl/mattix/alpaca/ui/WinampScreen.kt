@@ -267,7 +267,10 @@ internal fun WinampScreen(
             // the player itself is drawn under the nav host, not as a destination: see above
             composable(Screen.PLAYER) {}
         }
-        OnlineMusicWindow()
+        OnlineMusicWindow {
+            nl.mattix.alpaca.state.OnlineMusic.dismiss()
+            if (here != Screen.PLAYER) nav.popBackStack(Screen.PLAYER, inclusive = false)
+        }
     }
 }
 

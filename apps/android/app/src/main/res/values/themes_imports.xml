@@ -1,9 +1,6 @@
 <resources>
     <style name="Theme.Eva.Imports" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/import_primary</item>
-        <item name="colorSurface">@color/import_surface</item>
-        <item name="colorOnSurface">@color/import_text</item>
-        <item name="android:windowBackground">@color/import_window</item>
+        <item name="android:windowBackground">?attr/colorSurface</item>
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
@@ -18,8 +15,4 @@
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">24dp</item>
     </style>
-    <color name="import_primary">#245DD7</color>
-    <color name="import_surface">#FFFFFF</color>
-    <color name="import_text">#14161A</color>
-    <color name="import_window">#F7F8FA</color>
 </resources>

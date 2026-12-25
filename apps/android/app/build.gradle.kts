@@ -405,6 +405,10 @@ dependencies {
     implementation(libs.navigation.compose) // the modern screens are destinations in a navigation graph
     implementation(libs.coil.compose) // online skin browser thumbnails
     implementation(libs.coil.network)
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.2") {
+        // Use the app's existing Kotlin runtime.
+        exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
+    }
     implementation(libs.okhttp) // museum pages and thumbnails share one client
     implementation(libs.material.mdc) // modern chrome (menus, dialogs) outside the skin canvases only
     implementation(libs.activity.compose)

@@ -67,7 +67,7 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.first
 import nl.mattix.alpaca.BuildConfig
 import nl.mattix.alpaca.R
-import nl.mattix.alpaca.mobile.AlpacaMobileTheme
+import nl.mattix.alpaca.ui.AnAmpTheme
 import nl.mattix.alpaca.mobile.AlpacaSnackbarHost
 import nl.mattix.alpaca.mobile.LocalAlpacaPalette
 import nl.mattix.alpaca.state.AndroidAutoStore
@@ -398,7 +398,7 @@ fun PreferencesPage(
             if (beside && here == PrefsPage.ROOT && arrival.page == null) open(if (sections.playlists != null) PLAYLISTS_PAGE else PrefsPage.PHONE.route)
         }
         KeepStackInShape(pages, beside, here, list = PrefsPage.ROOT, open = open)
-        AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
+        AnAmpTheme(darkTheme = isSystemInDarkTheme()) {
             val palette = LocalAlpacaPalette.current
             Surface(Modifier.fillMaxSize(), color = palette.window) {
                 Scaffold(

@@ -11,7 +11,8 @@ class OnlineMusicTest {
     private val first = Track("a", "Creed", "One Last Breath", 239000, uri = "youtube:qcX9HNIHwkg")
     private val second = first.copy(id = "b", uri = "youtube:abcdefghijk")
     private val third = first.copy(id = "c", uri = "yandex:26053833:3091480")
-    private val player = OnlineBackend(OnlineService.YOUTUBE)
+    private val player = OnlineBackend(OnlineService.YANDEX)
+    private val yandexNext = third.copy(id = "d", uri = "yandex:123:456")
 
     @After fun close() { OnlineMusic.dismiss() }
 
@@ -34,25 +35,25 @@ class OnlineMusicTest {
     }
 
     @Test fun staleEventsDoNotAdvanceQueue() {
-        player.setQueue(listOf(first, second), 0)
+        player.setQueue(listOf(third, yandexNext), 0)
         player.playAt(0)
         val old = player.generation
         player.report(old, 1, 2000)
         player.next()
         player.report(old, 0, 0)
         player.report(old, 1, 90000)
-        assertEquals(second, player.state.value.currentTrack)
+        assertEquals(yandexNext, player.state.value.currentTrack)
         assertEquals(0L, player.state.value.positionMs)
         assertEquals(Transport.Paused, player.state.value.transport)
     }
 
     @Test fun endAdvancesAndDismissPauses() {
-        player.setQueue(listOf(first), 0)
+        player.setQueue(listOf(third), 0)
         player.play()
-        player.enqueue(listOf(second))
+        player.enqueue(listOf(yandexNext))
         player.report(player.generation, 1, 230000)
         player.report(player.generation, 0, 0)
-        assertEquals(second, player.state.value.currentTrack)
+        assertEquals(yandexNext, player.state.value.currentTrack)
         player.report(player.generation, 1, 3200)
         OnlineMusic.dismiss()
         assertEquals(3200L, player.state.value.positionMs)
@@ -65,8 +66,36 @@ class OnlineMusicTest {
         assertEquals(Transport.Stopped, player.state.value.transport)
     }
 
+    @Test fun youtubeAudioKeepsOnlyShortLivedPublicStreamAddresses() {
+        var time = 0L
+        var calls = 0
+        val audio = YouTubeAudio({ id ->
+            calls++
+            "https://audio.googlevideo.com/videoplayback?id=$id"
+        }, { time })
+        assertNull(audio.resolve("youtube:invalid"))
+        assertNull(audio.resolve(third.uri!!))
+        assertEquals(0, calls)
+        val stream = audio.resolve(first.uri!!)
+        assertEquals("https://audio.googlevideo.com/videoplayback?id=qcX9HNIHwkg", stream?.url)
+        OnlineMusic.open(OnlineService.YOUTUBE)
+        OnlineMusic.dismiss()
+        assertEquals(stream, audio.resolve(first.uri!!))
+        assertEquals(1, calls)
+        time = java.util.concurrent.TimeUnit.MINUTES.toNanos(6)
+        audio.resolve(first.uri!!)
+        assertEquals(2, calls)
+    }
+
+    @Test fun youtubeRejectsForeignSourcesAndInvalidMediaHosts() {
+        for (url in listOf("https://foo.googlevideo.com.evil.example/play", "http://foo.googlevideo.com/play",
+            "https://user@foo.googlevideo.com/play", "file:///tmp/music", "https://127.0.0.1/")) {
+            assertNull(YouTubeAudio({ url }).resolve(second.uri!!))
+        }
+    }
+
     @Test fun invalidEntryDoesNotOpenBrowser() {
-        player.setQueue(listOf(third), 0)
+        player.setQueue(listOf(first), 0)
         player.play()
         assertNull(OnlineMusic.active)
         assertNotNull(player.state.value.notice)

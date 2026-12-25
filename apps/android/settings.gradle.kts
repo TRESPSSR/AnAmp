@@ -13,6 +13,9 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.TeamNewPipe") }
+        }
         // the walkit engine library, built from its own repository and kept in app/libs (see the README there)
         maven {
             url = uri("app/libs/m2")

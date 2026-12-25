@@ -14,16 +14,16 @@ import nl.mattix.alpaca.core.playback.PlaybackBackend
 import nl.mattix.alpaca.core.playback.TransportRules
 import kotlin.random.Random
 
-/** One run in the mixed queue. Only the foreground window can supply a player. */
+/** The Yandex widget is the only source with a foreground-only player. */
 internal class OnlineBackend(val service: OnlineService) : PlaybackBackend {
+    init { require(service == OnlineService.YANDEX) }
     override val state = MutableStateFlow(BackendState())
-    override val capabilities = Capabilities(canSeek = service == OnlineService.YOUTUBE, canEditQueue = true)
+    override val capabilities = Capabilities(canSeek = false, canEditQueue = true)
     private var now: BackendState
         get() = state.value
         set(value) { state.value = value }
     var generation by mutableStateOf(0L)
         private set
-    var command: ((String) -> Unit)? = null
     var error by mutableStateOf(false)
         private set
     private var stopAfter = false
@@ -45,18 +45,16 @@ internal class OnlineBackend(val service: OnlineService) : PlaybackBackend {
             return
         }
         error = false
-        now = target.copy(transport = Transport.Paused, connecting = service == OnlineService.YOUTUBE, notice = null)
+        now = target.copy(transport = Transport.Paused, connecting = false, notice = null)
         OnlineMusic.active = this
         OnlineMusic.open(service)
     }
     override fun play() {
         if (now.currentTrack == null) return
-        if (command == null || error) begin(TransportRules.play(now))
-        else command?.invoke("play()")
+        begin(TransportRules.play(now))
     }
     override fun pause() {
-        if (OnlineMusic.active === this && service == OnlineService.YANDEX) hide()
-        else if (now.transport == Transport.Paused && !now.connecting) play() else hide()
+        if (OnlineMusic.active === this) hide() else play()
     }
     fun hide() {
         detach()
@@ -64,8 +62,6 @@ internal class OnlineBackend(val service: OnlineService) : PlaybackBackend {
     }
     private fun detach() {
         generation++
-        command?.invoke("pause()")
-        command = null
         if (OnlineMusic.active === this) OnlineMusic.active = null
     }
     override fun stop() {
@@ -74,15 +70,9 @@ internal class OnlineBackend(val service: OnlineService) : PlaybackBackend {
     }
     override fun previous() = playAt(TransportRules.previous(now).currentIndex)
     override fun next() = playAt(TransportRules.next(now, Random::nextInt).currentIndex)
-    override fun seekTo(positionMs: Long) {
-        if (!capabilities.canSeek) return
-        val ms = positionMs.coerceIn(0, now.currentTrack?.durationMs?.takeIf { it > 0 } ?: Long.MAX_VALUE)
-        now = now.copy(positionMs = ms)
-        command?.invoke("seek(${ms / 1000.0})")
-    }
+    override fun seekTo(positionMs: Long) = Unit
     override fun setVolume(fraction: Float) {
         now = now.copy(volumeFraction = fraction.coerceIn(0f, 1f))
-        command?.invoke("volume(${now.volumeFraction})")
     }
     override fun setShuffle(enabled: Boolean) { now = now.copy(shuffle = enabled) }
     override fun setRepeat(enabled: Boolean) { now = now.copy(repeat = enabled) }

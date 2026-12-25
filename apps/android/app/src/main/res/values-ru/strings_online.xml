@@ -16,4 +16,21 @@
     <string name="online_all">+ Все · %1$d</string>
     <string name="online_queue_empty">Очередь пуста.</string>
     <string name="online_widget">Пуск и пауза — в плеере Яндекса. Следующий трек выбирается вручную.</string>
+    <string name="yt_guest">Ищите музыку, открывайте плейлисты или запускайте радио. После закрытия окна музыка продолжит играть.</string>
+    <string name="yt_home">Обзор</string>
+    <string name="yt_radio">Радио</string>
+    <string name="yt_play_all">Слушать всё</string>
+    <string name="yt_add">Добавить</string>
+    <string name="yt_start_radio">Включить радио</string>
+    <string name="yt_player">К плееру</string>
+    <string name="yt_play">Слушать</string>
+    <string name="yt_pause">Пауза</string>
+    <string name="yt_next">Далее</string>
+    <string name="yt_previous">Назад</string>
+    <string name="yt_collections">Плейлисты и альбомы</string>
+    <string name="yt_search">Трек, исполнитель или ссылка</string>
+    <string name="yt_based">По треку «%1$s»</string>
+    <string name="yt_error">Не удалось воспроизвести этот трек YouTube Music. Попробуйте другой.</string>
+    <string name="yt_loading">Загрузка музыки…</string>
+    <string name="yt_notice">Находит общедоступные аудиопотоки для встроенного плеера YouTube Music.</string>
 </resources>

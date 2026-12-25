@@ -68,7 +68,7 @@ import androidx.compose.ui.unit.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.mattix.alpaca.R
-import nl.mattix.alpaca.mobile.AlpacaMobileTheme
+import nl.mattix.alpaca.ui.AnAmpTheme
 import nl.mattix.alpaca.mobile.AlpacaPrefsTopBar
 import nl.mattix.alpaca.mobile.AlpacaTokens
 import nl.mattix.alpaca.mobile.LocalAlpacaPalette
@@ -115,7 +115,7 @@ fun MilkdropScreen(
     val previewHidden = about != null && aboutPull.progress == 0f
     LaunchedEffect(previewHidden) { selector.onPreviewHidden(previewHidden) }
     DisposableEffect(Unit) { onDispose { selector.onPreviewHidden(false) } }
-    AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
+    AnAmpTheme(darkTheme = isSystemInDarkTheme()) {
         val palette = LocalAlpacaPalette.current
         val topPad = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

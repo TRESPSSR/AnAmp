@@ -27,6 +27,7 @@ public final class VkImportActivity extends AppCompatActivity {
     private final Handler main=new Handler(Looper.getMainLooper());
     @Override protected void attachBaseContext(Context newBase){super.attachBaseContext(LocaleHelper.wrap(newBase));}
     @Override protected void onCreate(Bundle saved){
+        com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(saved);String source=getIntent().getStringExtra("source");if(source==null||!ImportWebCatalog.isVk(Uri.parse(source).getHost()==null?"":Uri.parse(source).getHost())){finish();return;}
         try(InputStream in=getAssets().open("import/vk-tracklist.js")){script=ImportCatalog.read(in);}catch(IOException e){finish();return;}
         ImportUi.Palette palette=new ImportUi.Palette(this);

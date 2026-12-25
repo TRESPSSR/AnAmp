@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 import nl.mattix.alpaca.R
 import nl.mattix.alpaca.core.model.TrackInfo
 import nl.mattix.alpaca.mobile.AlpacaFileInfoDialog
-import nl.mattix.alpaca.mobile.AlpacaMobileTheme
+import nl.mattix.alpaca.ui.AnAmpTheme
 import nl.mattix.alpaca.mobile.AlpacaTrackInfoBody
 import nl.mattix.alpaca.mobile.EditCapabilitiesVm
 import nl.mattix.alpaca.mobile.FileInfoActions
@@ -143,7 +143,7 @@ fun TrackInfoDialog(
             buildFallbackVm(info, rawLocation, isRadio)
         }
 
-    AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
+    AnAmpTheme(darkTheme = isSystemInDarkTheme()) {
         AlpacaFileInfoDialog(
             location = rawLocation,
             fallback = fallback,
@@ -169,7 +169,7 @@ fun TrackInfoBody(
     info: TrackInfo,
     onDismiss: () -> Unit,
 ) {
-    AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
+    AnAmpTheme(darkTheme = isSystemInDarkTheme()) {
         AlpacaTrackInfoBody(
             heading = info.heading,
             lines = info.lines.map { it.label to it.value },

@@ -3,6 +3,18 @@
 package nl.mattix.alpaca.ui.prefs
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -17,19 +29,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import nl.mattix.alpaca.mobile.AlpacaPrefsGroup
-import nl.mattix.alpaca.mobile.AlpacaPrefsNavRow
 import nl.mattix.alpaca.mobile.AlpacaPrefsNote
 import nl.mattix.alpaca.mobile.AlpacaPrefsRadioRow
 import nl.mattix.alpaca.mobile.AlpacaPrefsSection
 import nl.mattix.alpaca.mobile.AlpacaPrefsStatRow
 import nl.mattix.alpaca.mobile.AlpacaPrefsSwitchRow
 import nl.mattix.alpaca.mobile.LocalAlpacaPalette
-
-/*
- * Thin Android adapters delegating every Preferences row, section, note, and card group to
- * `mobile/shared-ui` (`PrefsChrome.kt`) so Android and iOS render the exact same AlpacaTokens UI.
- */
 
 private val ROW_CORNER = RoundedCornerShape(4.dp)
 
@@ -46,7 +51,10 @@ internal fun Note(
 internal fun Group(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
-) = AlpacaPrefsGroup(modifier, content)
+) = Column(
+    modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(LocalAlpacaPalette.current.card),
+    content = content,
+)
 
 @Composable
 internal fun Modifier.prefsRow(selected: Boolean = false): Modifier {
@@ -72,22 +80,27 @@ internal fun NavRow(
 ) {
     val palette = LocalAlpacaPalette.current
     val selected = route != null && route == LocalShowingPage.current
-    val customTrailing: (@Composable () -> Unit)? =
-        if (icon != Icons.AutoMirrored.Filled.KeyboardArrowRight) {
-            { Icon(icon, contentDescription = null, tint = palette.dim, modifier = Modifier.size(18.dp)) }
-        } else {
-            null
-        }
-    AlpacaPrefsNavRow(
-        title = title,
-        summary = summary,
-        tag = tag,
-        selected = selected,
-        onClick = onClick,
-        leading =
-            leadingContent
-                ?: leading?.let { { Icon(it, contentDescription = null, tint = palette.text, modifier = Modifier.size(18.dp)) } },
-        trailing = customTrailing,
+    val colors = MaterialTheme.colorScheme
+    val (fill, foreground) = when {
+        tag.startsWith("prefs.source") -> colors.tertiaryContainer to colors.onTertiaryContainer
+        tag.contains("player") || tag.contains("visualizer") || tag.contains("widget") ->
+            colors.secondaryContainer to colors.onSecondaryContainer
+        else -> colors.primaryContainer to colors.onPrimaryContainer
+    }
+    ListItem(
+        modifier = Modifier.fillMaxWidth().testTag(tag).semantics { this.selected = selected }.clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = if (selected) palette.accentSoft else palette.card),
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        supportingContent = {
+            Text(summary, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+        },
+        leadingContent = if (leading == null && leadingContent == null) null else ({
+            Box(Modifier.size(42.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
+                if (leadingContent != null) leadingContent()
+                else if (leading != null) Icon(leading, null, tint = foreground, modifier = Modifier.size(22.dp))
+            }
+        }),
+        trailingContent = { Icon(icon, contentDescription = null, tint = palette.dim, modifier = Modifier.size(20.dp)) },
     )
 }
 

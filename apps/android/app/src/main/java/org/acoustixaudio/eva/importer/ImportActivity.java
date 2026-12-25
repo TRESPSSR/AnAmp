@@ -74,6 +74,7 @@ public final class ImportActivity extends AppCompatActivity {
     };
     @Override protected void attachBaseContext(Context newBase){super.attachBaseContext(LocaleHelper.wrap(newBase));}
     @Override protected void onCreate(Bundle saved){
+        com.google.android.material.color.DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(saved);setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);store=new ImportStore(this);palette=new ImportUi.Palette(this);
         if(saved!=null){
             collection=saved.getString("collection","");selectedTrack=saved.getString("track","");pendingSource=saved.getString("source","");pendingFile=saved.getString("file","");pendingNetwork=saved.getInt("network",-1);folderAction=saved.getString("folderAction","");filter=saved.getInt("filter");pendingTrack=saved.getString("searchTrack","");

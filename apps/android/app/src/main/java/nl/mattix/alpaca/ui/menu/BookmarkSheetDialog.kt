@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.mattix.alpaca.R
 import nl.mattix.alpaca.mobile.AlpacaDialogCard
-import nl.mattix.alpaca.mobile.AlpacaMobileTheme
+import nl.mattix.alpaca.ui.AnAmpTheme
 import nl.mattix.alpaca.mobile.AlpacaPrimaryButton
 import nl.mattix.alpaca.mobile.AlpacaSecondaryButton
 import nl.mattix.alpaca.mobile.AlpacaTextField
@@ -62,7 +62,7 @@ fun BookmarkSheetBody(
     var typed by remember(sheet) { mutableStateOf("") }
 
     if (picked != null && rows.none { it.key == picked }) picked = null
-    AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
+    AnAmpTheme(darkTheme = isSystemInDarkTheme()) {
         val palette = LocalAlpacaPalette.current
         AlpacaDialogCard(
             title = stringResource(if (renaming == null) R.string.menu_bookmarks else R.string.menu_rename_bookmark),

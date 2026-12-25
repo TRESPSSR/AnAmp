@@ -145,6 +145,13 @@ object Notices {
                 groups = listOf("io.coil-kt.coil3"),
             ),
             Notice(
+                name = "NewPipe Extractor",
+                licence = "GPL-3.0-or-later",
+                what = res.getString(R.string.yt_notice),
+                url = "https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.2",
+                groups = listOf("com.github.TeamNewPipe"),
+            ),
+            Notice(
                 name = "OkHttp",
                 licence = "Apache-2.0",
                 what = res.getString(R.string.prefs_notice_okhttp_what),

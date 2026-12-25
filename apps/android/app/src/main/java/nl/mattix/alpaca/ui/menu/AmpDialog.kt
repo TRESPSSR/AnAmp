@@ -21,7 +21,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import nl.mattix.alpaca.mobile.AlpacaAlertCard
-import nl.mattix.alpaca.mobile.AlpacaMobileTheme
+import nl.mattix.alpaca.ui.AnAmpTheme
 
 /**
  * A modal that works on both of the app's surfaces.
@@ -41,7 +41,7 @@ fun AmpDialog(
     content: @Composable () -> Unit,
 ) {
     val themed: @Composable () -> Unit = {
-        AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) { content() }
+        AnAmpTheme(darkTheme = isSystemInDarkTheme()) { content() }
     }
     if (LocalContext.current.hostActivity() != null) {
         Dialog(

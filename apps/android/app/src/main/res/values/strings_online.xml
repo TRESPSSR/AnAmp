@@ -16,4 +16,21 @@
     <string name="online_all">+ Add all · %1$d</string>
     <string name="online_queue_empty">The queue is empty.</string>
     <string name="online_widget">Use the Yandex player to play or pause. Choose the next track manually.</string>
+    <string name="yt_guest">Search public songs and playlists or start a radio mix. Playback continues when you close this window.</string>
+    <string name="yt_home">Discover</string>
+    <string name="yt_radio">Radio</string>
+    <string name="yt_play_all">Play all</string>
+    <string name="yt_add">Add</string>
+    <string name="yt_start_radio">Start radio</string>
+    <string name="yt_player">Back to player</string>
+    <string name="yt_play">Play</string>
+    <string name="yt_pause">Pause</string>
+    <string name="yt_next">Next</string>
+    <string name="yt_previous">Previous</string>
+    <string name="yt_collections">Playlists and albums</string>
+    <string name="yt_search">Search songs or paste a link</string>
+    <string name="yt_based">Based on %1$s</string>
+    <string name="yt_error">YouTube Music could not play this track. Try another song.</string>
+    <string name="yt_loading">Loading music…</string>
+    <string name="yt_notice">Finds public audio streams for the native YouTube Music player.</string>
 </resources>

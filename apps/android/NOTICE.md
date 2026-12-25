@@ -181,6 +181,11 @@ attribution, which this file and the in-app licenses screen give.
 | Kotlin and kotlinx.coroutines | Apache-2.0 | <https://github.com/JetBrains/kotlin> |
 | Material Components for Android | Apache-2.0 | <https://github.com/material-components/material-components-android> |
 | Coil 3 | Apache-2.0 | <https://github.com/coil-kt/coil> |
+| NewPipe Extractor v0.27.2 | GPL-3.0-or-later | <https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.2> |
+| nanojson | Apache-2.0 | <https://github.com/TeamNewPipe/nanojson> |
+| jsoup | MIT | <https://jsoup.org/license> |
+| Rhino | MPL-2.0 | <https://github.com/mozilla/rhino> |
+| Protocol Buffers | BSD-3-Clause | <https://github.com/protocolbuffers/protobuf> |
 | OkHttp | Apache-2.0 | <https://github.com/square/okhttp> |
 | LuaJ | MIT | <https://github.com/luaj/luaj> |
 

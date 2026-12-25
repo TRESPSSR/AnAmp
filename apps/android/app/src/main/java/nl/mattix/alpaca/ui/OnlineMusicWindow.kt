@@ -37,15 +37,19 @@ import nl.mattix.alpaca.state.OnlineService
 import nl.mattix.alpaca.state.PlaybackRoot
 
 @Composable
-internal fun OnlineMusicWindow() {
+internal fun OnlineMusicWindow(onPlayer: () -> Unit) {
     val source = OnlineMusic.catalog ?: return
     val context = LocalContext.current
     val queue = remember { PlaybackRoot.backend(context) }
-    val active = OnlineMusic.active
+    val active = OnlineMusic.active?.takeIf { it.service == source }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { OnlineMusic.active?.hide() }
     BackHandler { OnlineMusic.dismiss() }
-    nl.mattix.alpaca.mobile.AlpacaMobileTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme()) {
+    nl.mattix.alpaca.ui.AnAmpTheme(darkTheme = androidx.compose.foundation.isSystemInDarkTheme()) {
         Surface(Modifier.fillMaxSize()) {
+            if (source == OnlineService.YOUTUBE) {
+                YouTubeMusicScreen(queue, onPlayer)
+                return@Surface
+            }
             BoxWithConstraints(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 12.dp)) {
                 val side = maxWidth > maxHeight && maxWidth >= 540.dp
                 if (side) {

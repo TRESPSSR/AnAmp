@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import nl.mattix.alpaca.R
 import nl.mattix.alpaca.mobile.AlpacaContextMenuPopup
 import nl.mattix.alpaca.mobile.AlpacaMenuNode
-import nl.mattix.alpaca.mobile.AlpacaMobileTheme
+import nl.mattix.alpaca.ui.AnAmpTheme
 import nl.mattix.alpaca.mobile.AlpacaPopupMenu
 import nl.mattix.alpaca.mobile.AlpacaTokens
 import nl.mattix.alpaca.mobile.AlpacaValueTextField
@@ -60,14 +60,14 @@ fun AmpModals(
     s: WinampState,
     anchorBounds: (MenuAnchor?) -> IntRect,
     modifier: Modifier = Modifier,
-    /** Kept for call-site compatibility; modals render in [AlpacaMobileTheme]. */
+    /** Kept for call-site compatibility; modals render in [AnAmpTheme]. */
     skin: nl.mattix.alpaca.skin.Skin? = null,
     /** Called after the listener took the offer to add a modern skin; see [WinampState.modernOffer]. */
     onModernOfferTaken: () -> Unit = {},
     /** Called when media read permission is granted from inside a dialog (e.g. Track Info). */
     onMediaAccessGranted: () -> Unit = {},
 ) {
-    AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
+    AnAmpTheme(darkTheme = isSystemInDarkTheme()) {
         s.activeMenu?.let { menu ->
             // clear only the menu this popup showed: another may have been put up in its place
             AmpContextMenu(menu, anchorBounds(menu.anchor), modifier) { if (s.activeMenu === menu) s.activeMenu = null }

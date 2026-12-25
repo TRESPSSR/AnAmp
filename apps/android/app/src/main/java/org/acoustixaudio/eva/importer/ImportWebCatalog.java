@@ -66,6 +66,54 @@ public final class ImportWebCatalog {
         if(plan.tracks.isEmpty())throw new IOException("YouTube did not expose this playlist. Private playlists need an exported tracklist.");plan.note="Public YouTube tracklist · video titles may need editing. Private or removed videos can be absent."+(continuation.isEmpty()?"":" Some pages were not exposed; use an export for the complete list.");return plan;
     }
 
+    public static final class MusicPick {
+        public final String title, subtitle, id, image;
+        MusicPick(String title, String subtitle, String id, String image) {
+            this.title = title;
+            this.subtitle = subtitle;
+            this.id = id;
+            this.image = image;
+        }
+    }
+
+    /** Guest recommendations from YouTube Music. Never send a local track list or account data. */
+    public static List<MusicPick> youtubePicks() throws Exception {
+        JSONObject client = new JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", YTM_VERSION)
+            .put("hl", Locale.getDefault().getLanguage());
+        JSONObject body = new JSONObject().put("context", new JSONObject().put("client", client))
+            .put("browseId", "FEmusic_home");
+        return parseMusicPicks(new JSONObject(postYoutubeMusic(
+            "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", body)));
+    }
+
+    public static List<MusicPick> parseMusicPicks(JSONObject data) throws Exception {
+        List<JSONObject> items = new ArrayList<>();
+        collect(data.opt("contents"), "musicTwoRowItemRenderer", items, 0);
+        Map<String,MusicPick> picks = new LinkedHashMap<>();
+        for (JSONObject item : items) {
+            JSONObject nav = item.optJSONObject("navigationEndpoint");
+            JSONObject browse = nav == null ? null : nav.optJSONObject("browseEndpoint");
+            if (browse == null) continue;
+            String id = browse.optString("browseId");
+            String label = text(item.opt("title")).trim();
+            if (label.isEmpty() || !id.matches("(?:VL|MPREb_)[A-Za-z0-9_-]{8,120}")) continue;
+            String image = "";
+            JSONObject thumb = find(item.opt("thumbnailRenderer"), "musicThumbnailRenderer", 0);
+            if (thumb != null && thumb.optJSONObject("thumbnail") != null) {
+                JSONArray sizes = thumb.optJSONObject("thumbnail").optJSONArray("thumbnails");
+                if (sizes != null && sizes.length() > 0) {
+                    JSONObject size = sizes.optJSONObject(Math.min(1, sizes.length() - 1));
+                    String url = size != null ? size.optString("url") : "";
+                    if (url.startsWith("https://yt3.googleusercontent.com/") ||
+                        url.startsWith("https://lh3.googleusercontent.com/") || url.startsWith("https://i.ytimg.com/"))
+                        image = url;
+                }
+            }
+            picks.putIfAbsent(id, new MusicPick(label, text(item.opt("subtitle")), id, image));
+        }
+        return new ArrayList<>(picks.values());
+    }
+
     public static List<ImportTrack> searchYoutubeMusic(String query) throws Exception {
         JSONObject body = new JSONObject()
             .put("context", new JSONObject().put("client", new JSONObject()

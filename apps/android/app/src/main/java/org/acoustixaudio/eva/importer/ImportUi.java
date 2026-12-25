@@ -19,6 +19,7 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.function.IntConsumer;
 import nl.mattix.alpaca.R;
@@ -29,21 +30,29 @@ final class ImportUi {
 
     static final class Palette {
         final boolean dark;
+        final int primary, onPrimary, onSelected;
+
+        private static int color(Context context, int attr) {
+            return MaterialColors.getColor(context, attr, "AnAmp import");
+        }
         final int windowBg, card, control, selected, textPrimary, textMuted, textHighlight, success, error, edge;
 
         Palette(Context context) {
             dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
-            windowBg = dark ? 0xff18191c : 0xfff7f8fa;
-            card = dark ? 0xff23252a : 0xffffffff;
-            control = dark ? 0xff2c2e35 : 0xffeceef2;
-            selected = dark ? 0xff1e3a5f : 0xffdbeafe;
-            textPrimary = dark ? 0xfff2f4f8 : 0xff14161a;
-            textMuted = dark ? 0xffb2b8c4 : 0xff585f70;
-            textHighlight = dark ? 0xffa7c8ff : 0xff1d56cc;
-            success = dark ? 0xff88dfba : 0xff12684e;
-            error = dark ? 0xffffb4ab : 0xffb3261e;
-            edge = dark ? 0xff383b44 : 0xffd8dde6;
+            windowBg = color(context, com.google.android.material.R.attr.colorSurface);
+            card = color(context, com.google.android.material.R.attr.colorSurfaceContainer);
+            control = color(context, com.google.android.material.R.attr.colorSurfaceContainerHigh);
+            selected = color(context, com.google.android.material.R.attr.colorSecondaryContainer);
+            textPrimary = color(context, com.google.android.material.R.attr.colorOnSurface);
+            textMuted = color(context, com.google.android.material.R.attr.colorOnSurfaceVariant);
+            textHighlight = color(context, androidx.appcompat.R.attr.colorPrimary);
+            primary = color(context, androidx.appcompat.R.attr.colorPrimary);
+            onPrimary = color(context, com.google.android.material.R.attr.colorOnPrimary);
+            onSelected = color(context, com.google.android.material.R.attr.colorOnSecondaryContainer);
+            success = color(context, com.google.android.material.R.attr.colorTertiary);
+            error = color(context, androidx.appcompat.R.attr.colorError);
+            edge = color(context, com.google.android.material.R.attr.colorOutlineVariant);
         }
     }
 
@@ -59,7 +68,7 @@ final class ImportUi {
     }
 
     static Drawable panel(Context c, Palette p, boolean inset) {
-        return surface(c, inset ? p.card : p.windowBg, 14);
+        return surface(c, inset ? p.card : p.windowBg, 24);
     }
 
     static Drawable rowBox(Context c, Palette p, boolean selected) {
@@ -71,11 +80,11 @@ final class ImportUi {
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setLetterSpacing(0);
         int[][] states = {{-android.R.attr.state_enabled}, {}};
-        button.setTextColor(new ColorStateList(states, new int[]{p.textMuted, accent ? 0xffffffff : p.textHighlight}));
+        button.setTextColor(new ColorStateList(states, new int[]{p.textMuted, accent ? p.onPrimary : p.onSelected}));
         if (button instanceof MaterialButton) {
             MaterialButton b = (MaterialButton) button;
             b.setCornerRadius(dp(b.getContext(), 24));
-            b.setBackgroundTintList(new ColorStateList(states, new int[]{p.control, accent ? 0xff245dd7 : p.selected}));
+            b.setBackgroundTintList(new ColorStateList(states, new int[]{p.control, accent ? p.primary : p.selected}));
             b.setInsetTop(dp(b.getContext(), 2));
             b.setInsetBottom(dp(b.getContext(), 2));
             b.setElevation(0);
