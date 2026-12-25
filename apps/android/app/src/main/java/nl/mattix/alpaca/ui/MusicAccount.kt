@@ -3,7 +3,6 @@ package nl.mattix.alpaca.ui
 
 import android.accounts.Account
 import android.accounts.AccountManager
-import android.accounts.OperationCanceledException
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -11,14 +10,13 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -27,20 +25,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import nl.mattix.alpaca.R
 import nl.mattix.alpaca.state.*
-
-internal fun libraryMessage(error: LibraryError): Int = when {
-    error.reason in setOf("registration", "accessNotConfigured", "SERVICE_DISABLED") -> R.string.account_registration
-    error.reason == "provider" -> R.string.account_provider_failed
-    error.reason == "network" -> R.string.account_network
-    error.reason in setOf("quotaExceeded", "dailyLimitExceeded") || error.status == 429 -> R.string.account_quota
-    error.reason == "youtubeSignupRequired" -> R.string.account_channel_required
-    error.reason == "permission" || error.status == 401 || error.status == 403 -> R.string.account_denied
-    else -> R.string.account_unavailable
-}
 
 internal class LibrarySession(private val app: Context, private val scope: CoroutineScope) {
     private val client = YouTubeLibrary(app)
@@ -49,72 +40,69 @@ internal class LibrarySession(private val app: Context, private val scope: Corou
         private set
     var data by mutableStateOf<MusicLibrary?>(null)
         private set
-    var busy by mutableStateOf(false)
+    var busy by mutableStateOf(true)
         private set
     var error by mutableIntStateOf(0)
-    var providers by mutableStateOf(emptyList<String>())
+    var installed by mutableStateOf(false)
         private set
-    private var job: Job? = null
-    private var restored = false
-    private var revision = 0L
+
+    // Keep a pending disk write ordered with a screen recreation or a profile switch.
+    private companion object { val lock = Mutex() }
 
     fun resume() {
-        providers = musicProviders(app)
-        if (!restored) {
-            restored = true
-            client.saved()?.let { connect(it, null) }
-        } else if (account != null && account?.type !in providers) {
-            disconnect()
-        }
+        installed = hasMicroG(app)
+        load(null, restore = true)
     }
 
-    fun connect(chosen: Account, activity: Activity?) {
-        val request = ++revision
-        job?.cancel()
-        error = 0
-        busy = true
-        if (chosen != account) {
-            data = null
-            account = null
-            client.forget()
-        }
-        job = scope.launch {
-            try {
-                val library = client.load(chosen, activity)
-                if (request != revision) return@launch
-                client.rememberChoice(chosen)
-                account = chosen
-                data = library
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: OperationCanceledException) {
-                if (request == revision) error = R.string.account_cancelled
-            } catch (e: LibraryError) {
-                if (request != revision) return@launch
-                error = libraryMessage(e)
-                if (error == R.string.account_denied || error == R.string.account_registration) disconnect()
-            } catch (_: java.io.IOException) {
-                if (request == revision) error = R.string.account_network
-            } catch (_: Exception) {
-                if (request == revision) error = R.string.account_unavailable
-            } finally {
-                if (request == revision) busy = false
+    fun load(chosen: Account?, restore: Boolean = false) {
+        scope.launch {
+            lock.withLock {
+                busy = true
+                try {
+                    val (selected, library) = withContext(Dispatchers.IO) {
+                        val profile = if (restore) {
+                            val visible = if (installed) AccountManager.get(app).getAccountsByType(MICROG_TYPE).toList()
+                                else emptyList()
+                            client.restore(visible)
+                        } else chosen
+                        val saved = client.load(profile)
+                        if (!restore) client.select(profile)
+                        profile to saved
+                    }
+                    account = selected
+                    data = library
+                    if (!restore) error = 0
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    data = null
+                    account = null
+                    error = R.string.account_storage
+                } finally {
+                    busy = false
+                }
             }
         }
     }
 
-    suspend fun songs(id: String): List<nl.mattix.alpaca.core.model.Track> {
-        val selected = account ?: throw LibraryError(401)
-        return if (id == "likes") data?.likes.orEmpty() else client.playlist(selected, id)
-    }
-
-    fun disconnect() {
-        revision++
-        job?.cancel()
-        busy = false
-        data = null
-        account = null
-        client.forget()
+    fun update(change: (MusicLibrary) -> MusicLibrary) {
+        val owner = account
+        scope.launch {
+            lock.withLock {
+                if (owner != account) return@withLock
+                val next = change(data ?: return@withLock)
+                try {
+                    withContext(Dispatchers.IO) { client.save(owner, next) }
+                    data = next
+                    error = 0
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    error = R.string.account_storage
+                    showAccount = true
+                }
+            }
+        }
     }
 }
 
@@ -135,78 +123,58 @@ internal fun rememberLibrarySession(): LibrarySession {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MusicAccountButton(session: LibrarySession, onLibrary: () -> Unit, onDisconnected: () -> Unit) {
+internal fun MusicAccountButton(session: LibrarySession, onLibrary: () -> Unit) {
     val context = LocalContext.current
     var awaitingChoice by rememberSaveable { mutableStateOf(false) }
-    val open = session.showAccount || awaitingChoice
-    var requested by rememberSaveable { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val expected = awaitingChoice
         awaitingChoice = false
         session.showAccount = true
-        val name = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
-        val type = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE)
-        if (result.resultCode == Activity.RESULT_OK && !name.isNullOrBlank() && type == requested && type in musicProviders(context)) {
-            session.connect(Account(name, requested), context as? Activity)
-        } else session.error = R.string.account_cancelled
-        requested = ""
-    }
-    fun choose(type: String) {
-        requested = type
-        awaitingChoice = true
-        session.error = 0
-        try {
-            picker.launch(AccountManager.newChooseAccountIntent(null, null, arrayOf(type), null, null, null, null))
-        } catch (_: Exception) {
-            awaitingChoice = false
-            session.error = R.string.account_picker_failed
+        if (expected && result.resultCode == Activity.RESULT_OK) {
+            val chosen = microGChoice(result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME),
+                result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE), hasMicroG(context))
+            if (chosen != null) session.load(chosen) else session.error = R.string.account_picker_failed
         }
     }
     IconButton(onClick = { session.showAccount = true }) {
-        if (session.busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-        else Icon(if (session.data == null) Icons.Default.AccountCircle else Icons.Default.VerifiedUser,
-            stringResource(R.string.account_title), tint = MaterialTheme.colorScheme.primary)
+        Icon(Icons.Default.AccountCircle, stringResource(R.string.account_title), tint = MaterialTheme.colorScheme.primary)
     }
-    if (!open) return
+    if (!session.showAccount && !awaitingChoice) return
     ModalBottomSheet(onDismissRequest = { session.showAccount = false }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val account = session.account
             Text(stringResource(R.string.account_title), style = MaterialTheme.typography.headlineSmall)
-            if (account != null) {
-                Text(session.data?.channel?.ifBlank { account.name } ?: account.name, style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.account_connected, if (account.type == "com.google") "Google" else "microG"))
-                Button(onClick = { session.showAccount = false; onLibrary() }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.account_library))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(enabled = !session.busy, onClick = { session.connect(account, context as? Activity) }) {
-                        Text(stringResource(R.string.account_refresh))
-                    }
-                    TextButton(onClick = { session.disconnect(); session.error = 0; onDisconnected() }) {
-                        Text(stringResource(R.string.account_signout))
-                    }
-                }
-                Text(stringResource(R.string.account_local), style = MaterialTheme.typography.bodySmall)
-            } else Text(stringResource(R.string.account_guest), style = MaterialTheme.typography.bodyMedium)
+            if (account != null) Text(account.name, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.account_local))
             if (session.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (session.error != 0) Text(stringResource(session.error), color = MaterialTheme.colorScheme.error)
-            session.providers.forEach { type ->
-                val name = when (type) {
-                    MICROG_TYPE -> "MicroG RE"
-                    "com.mgoogle" -> "Vanced microG"
-                    else -> "Google"
+            if (session.installed) {
+                Button(onClick = {
+                    awaitingChoice = true
+                    session.error = 0
+                    try {
+                        picker.launch(microGPicker())
+                    } catch (_: Exception) {
+                        awaitingChoice = false
+                        session.error = R.string.account_picker_failed
+                    }
+                }, modifier = Modifier.fillMaxWidth(), enabled = !session.busy && !awaitingChoice) {
+                    Text(stringResource(if (account == null) R.string.account_choose else R.string.account_switch))
                 }
-                FilledTonalButton(onClick = { choose(type) }, modifier = Modifier.fillMaxWidth(), enabled = !session.busy) {
-                    Text(stringResource(if (account == null) R.string.account_choose else R.string.account_switch, name))
-                }
-            }
-            if (session.providers.isEmpty()) Text(stringResource(R.string.account_missing))
-            if (MICROG_TYPE !in session.providers) {
+            } else {
+                Text(stringResource(R.string.account_missing))
                 TextButton(onClick = {
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/MorpheApp/MicroG-RE/releases")))
                     }.onFailure { session.error = R.string.anamp_no_browser }
                 }) { Text(stringResource(R.string.account_get_microg)) }
+            }
+            FilledTonalButton(onClick = { session.showAccount = false; onLibrary() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.account_library))
+            }
+            if (account != null) TextButton(enabled = !session.busy, onClick = { session.load(null) }) {
+                Text(stringResource(R.string.account_signout))
             }
         }
     }

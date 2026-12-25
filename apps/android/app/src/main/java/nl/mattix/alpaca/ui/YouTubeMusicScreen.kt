@@ -42,6 +42,8 @@ import nl.mattix.alpaca.core.model.Transport
 import nl.mattix.alpaca.core.model.displayName
 import nl.mattix.alpaca.core.playback.PlaybackBackend
 import nl.mattix.alpaca.state.OnlineService
+import nl.mattix.alpaca.state.LibraryList
+import nl.mattix.alpaca.state.playlistLink
 import org.acoustixaudio.eva.importer.ImportWebCatalog
 
 /** The catalog owns only browsing state. Playback and the mixed queue outlive this screen. */
@@ -72,6 +74,7 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
     }.collectAsState(initial = queue.state.value.let { it.connecting to it.notice })
     val current = tracks.getOrNull(index)
     val home = query.isEmpty() && personal.isEmpty()
+    val bookmark = remember(query) { playlistLink(query) }
     val radioSeed = current?.takeIf { service.address.matches(it.uri.orEmpty()) }
     fun browse(value: String, title: String = "", item: String = "") {
         library = false
@@ -79,7 +82,7 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
         origin = if (item.isEmpty()) null else session.account
         focus.clearFocus()
         showQueue = false
-        query = if (item.isNotEmpty()) "" else value.trim()
+        query = value.trim()
         heading = if (item.isNotEmpty()) "" else title
         attempt++
     }
@@ -123,7 +126,7 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
         if (origin != null && origin != session.account) openLibrary()
     }
     BackHandler { back() }
-    LaunchedEffect(query, attempt, library, personal, origin) {
+    LaunchedEffect(query, attempt, library, personal, origin, if (personal == "likes") session.data?.likes else null) {
         if (library) {
             loading = false
             rows = emptyList()
@@ -134,21 +137,20 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
         rows = emptyList()
         loading = true
         try {
-            if (personal.isNotEmpty()) {
-                val selection = session.songs(personal)
-                if (origin == session.account) rows = selection
+            if (personal == "likes") {
+                rows = session.data?.likes.orEmpty()
                 if (rows.isEmpty()) error = R.string.online_empty
             } else if (home) {
                 if (picks.isEmpty()) picks = withContext(Dispatchers.IO) { ImportWebCatalog.youtubePicks() }
                 if (picks.isEmpty()) error = R.string.online_empty
             } else {
-                rows = service.lookup(query, 10000)
+                var title = ""
+                rows = service.lookup(query, 10000) { title = it }
+                if (heading.isBlank()) heading = title
                 if (rows.isEmpty()) error = R.string.online_empty
             }
         } catch (cancel: CancellationException) {
             throw cancel
-        } catch (failure: nl.mattix.alpaca.state.LibraryError) {
-            error = libraryMessage(failure)
         } catch (_: IllegalArgumentException) {
             error = R.string.online_link
         } catch (_: Exception) {
@@ -163,9 +165,7 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.yt_home))
             }
             Text(service.label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
-            MusicAccountButton(session, onLibrary = ::openLibrary, onDisconnected = {
-                if (library || personal.isNotEmpty()) browse("")
-            })
+            MusicAccountButton(session, onLibrary = ::openLibrary)
             IconButton(onClick = onPlayer) { Icon(Icons.Default.Close, stringResource(R.string.yt_player)) }
         }
         OutlinedTextField(
@@ -201,13 +201,13 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                 if (library && !showQueue) {
                     val data = session.data
                     item {
-                        Text(data?.channel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.account_library),
+                        Text(stringResource(R.string.account_library),
                             style = MaterialTheme.typography.headlineSmall)
                         Spacer(Modifier.height(8.dp))
                         Text(stringResource(when {
                             session.busy -> R.string.account_loading
                             session.error != 0 -> session.error
-                            data == null -> R.string.account_guest
+                            data == null -> R.string.account_storage
                             data.likes.isEmpty() && data.playlists.isEmpty() -> R.string.account_empty
                             else -> R.string.account_library_hint
                         }))
@@ -215,7 +215,7 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                             Button(onClick = { session.showAccount = true }) { Text(stringResource(R.string.account_title)) }
                         }
                     }
-                    if (data != null) {
+                    if (data != null && !session.busy) {
                         if (data.likes.isNotEmpty()) item {
                             val label = stringResource(R.string.account_likes)
                             ListItem(
@@ -239,6 +239,11 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                                 headlineContent = { Text(pick.title) },
                                 supportingContent = { Text(stringResource(R.string.anamp_track_count, pick.count)) },
                                 leadingContent = { Cover(pick.image, Modifier.size(48.dp)) },
+                                trailingContent = {
+                                    IconButton(onClick = { session.update { it.toggle(pick) } }) {
+                                        Icon(Icons.Default.BookmarkRemove, stringResource(R.string.account_remove_list))
+                                    }
+                                },
                                 modifier = Modifier.clickable { browse(pick.id, pick.title, pick.id) },
                             )
                         }
@@ -267,6 +272,18 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                             else -> session.data?.playlists?.firstOrNull { it.id == personal }?.title.orEmpty()
                         }
                         if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2)
+                        if (bookmark != null && session.data != null) {
+                            val saved = session.data?.playlists?.any { it.id == bookmark } == true
+                            val name = title.ifBlank { list.first().displayName }
+                            val image = "https://i.ytimg.com/vi/${list.first().uri?.substringAfter(':')}/mqdefault.jpg"
+                            TextButton(enabled = !session.busy, onClick = {
+                                session.update { it.toggle(LibraryList(bookmark, name, list.size, image)) }
+                            }) {
+                                Icon(if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null)
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(if (saved) R.string.account_remove_list else R.string.account_save_list))
+                            }
+                        }
                         if (list.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { start(list, 0, wholeList = true) }) { Text(stringResource(R.string.yt_play_all)) }
                             TextButton(onClick = { add(list) }) { Text(stringResource(R.string.online_all, list.size)) }
@@ -284,6 +301,14 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                                     color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                                 val sec = track.durationMs / 1000
                                 Detail(track.artist + if (sec > 0) "  ·  ${sec / 60}:${(sec % 60).toString().padStart(2, '0')}" else "")
+                            }
+                            if (yt && session.data != null) {
+                                val liked = track.uri in session.data?.likedUris.orEmpty()
+                                IconButton(enabled = !session.busy, onClick = { session.update { it.toggle(track) } }) {
+                                    Icon(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        stringResource(if (liked) R.string.account_unlike else R.string.account_like),
+                                        tint = if (liked) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                                }
                             }
                             if (yt) IconButton(onClick = { radio(track) }) {
                                 Icon(Icons.Default.Radio, stringResource(R.string.yt_start_radio))

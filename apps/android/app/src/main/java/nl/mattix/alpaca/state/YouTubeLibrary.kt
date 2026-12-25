@@ -3,197 +3,130 @@ package nl.mattix.alpaca.state
 
 import android.accounts.Account
 import android.accounts.AccountManager
-import android.app.Activity
 import android.content.Context
-import java.io.IOException
-import java.time.Duration
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
+import android.net.Uri
+import android.util.AtomicFile
+import java.io.File
+import java.security.MessageDigest
 import nl.mattix.alpaca.core.model.Track
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val MICROG_TYPE = "app.revanced"
-private const val SCOPE = "oauth2:https://www.googleapis.com/auth/youtube.readonly"
+internal const val MICROG_PACKAGE = "app.revanced.android.gms"
+
+internal fun hasMicroG(context: Context) = AccountManager.get(context).authenticatorTypes.any {
+    it.type == MICROG_TYPE && it.packageName == MICROG_PACKAGE
+}
+
+internal fun microGPicker() = AccountManager.newChooseAccountIntent(
+    null, null, arrayOf(MICROG_TYPE), null, null, null, null,
+)
+
+internal fun microGChoice(name: String?, type: String?, available: Boolean): Account? =
+    if (available && type == MICROG_TYPE && !name.isNullOrBlank() && '\n' !in name && '\r' !in name)
+        Account(name, MICROG_TYPE) else null
 
 internal data class LibraryList(val id: String, val title: String, val count: Int, val image: String)
-internal data class MusicLibrary(val channel: String, val playlists: List<LibraryList>, val likes: List<Track>)
-internal class LibraryError(val status: Int, val reason: String = "") : IOException()
+internal data class MusicLibrary(val playlists: List<LibraryList> = emptyList(), val likes: List<Track> = emptyList()) {
+    val likedUris by lazy { likes.mapNotNull { it.uri }.toSet() }
 
-// Some authenticators flatten all server errors to IOException. Keep the phase, but never
-// propagate a raw account name, token or provider message to the UI or logs.
-internal fun authorizationFailure(failure: Exception): Exception {
-    if (failure is LibraryError || failure is android.accounts.OperationCanceledException ||
-        failure is kotlinx.coroutines.CancellationException) return failure
-    val reason = generateSequence<Throwable>(failure) { it.cause }.take(6).map { cause ->
-        val message = cause.message.orEmpty()
-        when {
-            message.contains("UNREGISTERED_ON_API_CONSOLE", ignoreCase = true) ||
-                message.contains("DEVELOPER_ERROR", ignoreCase = true) -> "registration"
-            cause is java.net.UnknownHostException || cause is java.net.SocketTimeoutException ||
-                cause is java.net.ConnectException -> "network"
-            cause is SecurityException -> "permission"
-            else -> null
-        }
-    }.filterNotNull().firstOrNull() ?: "provider"
-    return LibraryError(0, reason)
+    fun toggle(track: Track): MusicLibrary {
+        val uri = track.uri ?: return this
+        if (!OnlineService.YOUTUBE.address.matches(uri)) return this
+        return copy(likes = if (uri in likedUris) likes.filterNot { it.uri == uri } else listOf(track) + likes)
+    }
+
+    fun toggle(list: LibraryList): MusicLibrary {
+        if (playlistLink(list.id) != list.id) return this
+        return copy(playlists = if (playlists.any { it.id == list.id }) playlists.filterNot { it.id == list.id }
+            else listOf(list) + playlists)
+    }
 }
 
-/** Only use authenticators registered with Android, and only after a system picker choice. */
-internal fun musicProviders(context: Context): List<String> {
-    val installed = AccountManager.get(context).authenticatorTypes.associate { it.type to it.packageName }
-    return listOf(MICROG_TYPE, "com.mgoogle", "com.google").filter { installed[it] == "$it.android.gms" }
+// Save only a public catalog identifier. Discard tracking parameters, timestamps and share codes.
+internal fun playlistLink(input: String): String? {
+    if (!OnlineService.YOUTUBE.acceptsLink(input)) return null
+    val uri = Uri.parse(input)
+    val browse = uri.path?.takeIf { it.startsWith("/browse/") }?.removePrefix("/browse/")
+    if (browse != null && browse.matches(Regex("MPREb_[A-Za-z0-9_-]{1,120}")))
+        return "https://music.youtube.com/browse/$browse"
+    val id = browse?.takeIf { it.startsWith("VL") }?.drop(2) ?: uri.getQueryParameter("list") ?: return null
+    if (!id.matches(Regex("[A-Za-z0-9_-]{8,120}")) || (id.startsWith("RD") && !id.startsWith("RDCLAK"))) return null
+    return "https://music.youtube.com/playlist?list=$id"
 }
 
-/** Android owns consent and token storage. No passwords, account cookies or refresh tokens in AnAmp. */
-internal class YouTubeLibrary(private val context: Context) {
-    private val accounts = AccountManager.get(context)
-    private val file = java.io.File(context.noBackupFilesDir, "yt-library-account")
-    fun saved(): Account? = runCatching {
-        val (type, name) = file.readLines()
-        if (type in musicProviders(context) && name.isNotBlank()) Account(name, type) else null
-    }.getOrNull()
+/** Account selection chooses an on-device collection. Never request credentials or contact a provider for music. */
+internal class YouTubeLibrary(context: Context) {
+    private val root = context.noBackupFilesDir
+    private val choice = File(root, "yt-library-account")
 
-    fun rememberChoice(account: Account) {
-        require(account.type in musicProviders(context) && !account.name.contains('\n'))
-        file.writeText(account.type + "\n" + account.name)
+    private fun key(account: Account?): String {
+        if (account == null) return "guest"
+        require(account.type == MICROG_TYPE)
+        return MessageDigest.getInstance("SHA-256").digest(account.name.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 
-    fun forget() { file.delete() }
-
-    private suspend fun token(account: Account, activity: Activity?): String = try {
-        suspendCancellableCoroutine { continuation ->
-            val callback = android.accounts.AccountManagerCallback<android.os.Bundle> { result ->
-                if (!continuation.isActive) return@AccountManagerCallback
-                try {
-                    val answer = result.result
-                    val value = answer.getString(AccountManager.KEY_AUTHTOKEN)
-                    if (value.isNullOrBlank() || answer.getString(AccountManager.KEY_ACCOUNT_NAME) != account.name ||
-                        answer.getString(AccountManager.KEY_ACCOUNT_TYPE) != account.type) throw LibraryError(401)
-                    continuation.resume(value)
-                } catch (failure: Exception) {
-                    continuation.resumeWithException(failure)
-                }
-            }
-            val future = if (activity == null) {
-                accounts.getAuthToken(account, SCOPE, null, false, callback, null)
-            } else {
-                accounts.getAuthToken(account, SCOPE, null, activity, callback, null)
-            }
-            continuation.invokeOnCancellation { future.cancel(true) }
+    fun restore(visible: List<Account>): Account? {
+        if (!choice.isFile) return null
+        val saved = choice.readText()
+        val selected = visible.firstOrNull {
+            it.type == MICROG_TYPE && (saved == key(it) || saved == "$MICROG_TYPE\n${it.name}")
         }
-    } catch (failure: Exception) {
-        throw authorizationFailure(failure)
+        if (selected == null || saved != key(selected)) select(selected)
+        return selected
     }
 
-    private suspend fun <T> authorized(account: Account, activity: Activity?, action: suspend (LibraryApi) -> T): T {
-        if (account.type !in musicProviders(context)) throw LibraryError(401)
-        val bearer = token(account, activity)
-        return try {
-            action(LibraryApi(bearer))
-        } catch (failure: LibraryError) {
-            if (failure.status != 401) throw failure
-            withContext(Dispatchers.IO) { accounts.invalidateAuthToken(account.type, bearer) }
-            action(LibraryApi(token(account, null)))
+    fun select(account: Account?) {
+        if (account == null) {
+            if (choice.exists() && !choice.delete()) throw java.io.IOException()
+        } else choice.writeText(key(account))
+    }
+
+    private fun file(account: Account?) = AtomicFile(File(root, "yt-saved-${key(account)}.json"))
+
+    fun save(account: Account?, data: MusicLibrary) {
+        val likes = JSONArray()
+        for (song in data.likes) {
+            if (OnlineService.YOUTUBE.address.matches(song.uri.orEmpty()))
+                likes.put(JSONObject().put("uri", song.uri).put("title", song.title)
+                    .put("artist", song.artist).put("ms", song.durationMs))
         }
-    }
-
-    suspend fun load(account: Account, activity: Activity?): MusicLibrary =
-        authorized(account, activity) { it.library() }
-
-    suspend fun playlist(account: Account, id: String): List<Track> =
-        authorized(account, null) { it.tracks(id) }
-}
-
-/** Never forward an account token to artwork, the public stream resolver, or redirects. */
-internal class LibraryApi(
-    private val bearer: String,
-    private val fetch: ((Request) -> JSONObject)? = null,
-) {
-    private companion object {
-        val http by lazy { OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-            .callTimeout(18, java.util.concurrent.TimeUnit.SECONDS).build() }
-    }
-
-    private fun get(path: String, params: Map<String, String>, page: String = ""): JSONObject {
-        val url = "https://www.googleapis.com/youtube/v3/".toHttpUrl().newBuilder().addPathSegment(path)
-        params.forEach { (key, value) -> url.addQueryParameter(key, value) }
-        if (page.isNotEmpty()) url.addQueryParameter("pageToken", page)
-        val request = Request.Builder().url(url.build()).header("Authorization", "Bearer $bearer").build()
-        fetch?.let { return it(request) }
-        return http.newCall(request).execute().use { response ->
-            val body = response.body.string()
-            if (!response.isSuccessful) {
-                val reason = runCatching { JSONObject(body).getJSONObject("error").getJSONArray("errors")
-                    .getJSONObject(0).optString("reason") }.getOrDefault("")
-                throw LibraryError(response.code, reason)
-            }
-            JSONObject(body)
+        val lists = JSONArray()
+        for (list in data.playlists) {
+            if (playlistLink(list.id) == list.id)
+                lists.put(JSONObject().put("link", list.id).put("title", list.title).put("count", list.count).put("image", list.image))
+        }
+        val bytes = JSONObject().put("likes", likes).put("lists", lists).toString().toByteArray()
+        val target = file(account)
+        val out = target.startWrite()
+        try {
+            out.write(bytes)
+            target.finishWrite(out)
+        } catch (e: Exception) {
+            target.failWrite(out)
+            throw e
         }
     }
 
-    private suspend fun pages(path: String, params: Map<String, String>, limit: Int, accept: (JSONObject) -> Unit) {
-        val seen = mutableSetOf<String>()
-        var page = ""
-        do {
-            currentCoroutineContext().ensureActive()
-            val data = get(path, params + ("maxResults" to "50"), page)
-            val items = data.getJSONArray("items")
-            for (i in 0 until items.length()) accept(items.getJSONObject(i))
-            page = data.optString("nextPageToken")
-        } while (page.isNotBlank() && seen.add(page) && seen.size < limit)
-    }
-
-    suspend fun library(): MusicLibrary = withContext(Dispatchers.IO) {
-        val channel = get("channels", mapOf("mine" to "true", "part" to "snippet", "fields" to "items(snippet/title)"))
-            .optJSONArray("items")?.optJSONObject(0)?.optJSONObject("snippet")?.optString("title").orEmpty()
-        val lists = mutableListOf<LibraryList>()
-        pages("playlists", mapOf("mine" to "true", "part" to "snippet,contentDetails",
-            "fields" to "nextPageToken,items(id,snippet(title,thumbnails),contentDetails/itemCount)"), 100) { row ->
-            val id = row.optString("id")
-            val snippet = row.optJSONObject("snippet") ?: return@pages
-            if (id.matches(Regex("[a-zA-Z0-9_-]{2,128}"))) {
-                val thumb = snippet.optJSONObject("thumbnails")?.optJSONObject("medium")?.optString("url").orEmpty()
-                lists.add(LibraryList(id, snippet.optString("title"), row.optJSONObject("contentDetails")?.optInt("itemCount") ?: 0,
-                    thumb.takeIf { it.startsWith("https://i.ytimg.com/") } ?: ""))
-            }
+    fun load(account: Account?): MusicLibrary {
+        val target = file(account)
+        val text = try {
+            target.openRead().bufferedReader().use { it.readText() }
+        } catch (_: java.io.FileNotFoundException) { return MusicLibrary() }
+        val data = JSONObject(text)
+        val songs = data.getJSONArray("likes")
+        val lists = data.getJSONArray("lists")
+        val likes = List(songs.length()) { songs.getJSONObject(it) }.mapNotNull {
+            val uri = it.optString("uri")
+            if (!OnlineService.YOUTUBE.address.matches(uri)) return@mapNotNull null
+            Track(uri, it.optString("artist"), it.optString("title"), it.optLong("ms"), uri = uri)
         }
-        val likes = mutableListOf<Track>()
-        pages("videos", mapOf("myRating" to "like", "part" to "snippet,contentDetails",
-            "fields" to "nextPageToken,items(id,snippet(title,channelTitle,categoryId),contentDetails/duration)"), 20) {
-            val snippet = it.optJSONObject("snippet") ?: return@pages
-            if (snippet.optString("categoryId") == "10") {
-                val length = runCatching { Duration.parse(it.getJSONObject("contentDetails").getString("duration")).toMillis() }.getOrDefault(0)
-                track(it.optString("id"), snippet, length)?.let(likes::add)
-            }
+        val playlists = List(lists.length()) { lists.getJSONObject(it) }.mapNotNull {
+            val link = playlistLink(it.optString("link")) ?: return@mapNotNull null
+            LibraryList(link, it.optString("title"), it.optInt("count"),
+                it.optString("image").takeIf { url -> url.startsWith("https://i.ytimg.com/vi/") }.orEmpty())
         }
-        MusicLibrary(channel, lists, likes)
-    }
-
-    suspend fun tracks(id: String): List<Track> = withContext(Dispatchers.IO) {
-        require(id.matches(Regex("[a-zA-Z0-9_-]{2,128}")))
-        val out = mutableListOf<Track>()
-        pages("playlistItems", mapOf("playlistId" to id, "part" to "snippet,status",
-            "fields" to "nextPageToken,items(snippet(title,videoOwnerChannelTitle,resourceId/videoId),status/privacyStatus)"), 200) {
-            val snippet = it.optJSONObject("snippet") ?: return@pages
-            if (it.optJSONObject("status")?.optString("privacyStatus") == "private") return@pages
-            track(snippet.optJSONObject("resourceId")?.optString("videoId").orEmpty(), snippet, 0)?.let(out::add)
-        }
-        out
-    }
-
-    private fun track(id: String, snippet: JSONObject, ms: Long): Track? {
-        val uri = "youtube:$id"
-        val title = snippet.optString("title").trim()
-        if (!OnlineService.YOUTUBE.address.matches(uri) || title.isBlank() || title in listOf("Deleted video", "Private video")) return null
-        val artist = snippet.optString("videoOwnerChannelTitle", snippet.optString("channelTitle")).removeSuffix(" - Topic")
-        return Track(uri, artist, title, ms, uri = uri)
+        return MusicLibrary(playlists, likes)
     }
 }

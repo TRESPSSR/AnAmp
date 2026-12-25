@@ -52,14 +52,14 @@ internal enum class OnlineService(val label: String, val address: Regex) {
         }
     }
 
-    suspend fun lookup(input: String, limit: Int): List<Track> = withContext(Dispatchers.IO) {
+    suspend fun lookup(input: String, limit: Int, onTitle: (String) -> Unit = {}): List<Track> = withContext(Dispatchers.IO) {
         val query = input.trim()
         if (query.isEmpty()) return@withContext emptyList()
         val link = "://" in query
         val rows = when {
             link -> {
                 require(acceptsLink(query))
-                ImportCatalog.link(query).tracks
+                ImportCatalog.link(query).also { onTitle(it.title) }.tracks
             }
             this@OnlineService == YANDEX -> ImportExtraCatalogs.searchYandexTracks(query)
             else -> ImportWebCatalog.searchYoutubeMusic(query)
