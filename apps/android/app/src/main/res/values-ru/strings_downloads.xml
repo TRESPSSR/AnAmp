@@ -1,0 +1,17 @@
+<resources>
+    <string name="ytd_disk_error">Не удалось сохранить плейлист. Проверьте свободное место.</string>
+    <string name="ytd_retry">Повторить</string>
+    <string name="ytd_offline">Офлайн</string>
+    <string name="ytd_downloads">Загрузки</string>
+    <string name="ytd_download">Скачать</string>
+    <string name="ytd_new">Новый офлайн-плейлист</string>
+    <string name="ytd_all">Скачать всё</string>
+    <string name="ytd_count">Скачать треки (%1$d)?</string>
+    <string name="ytd_note">Музыка сохраняется в AnAmp на этом устройстве. Загрузка идёт по текущей сети. При удалении приложения файлы будут удалены.</string>
+    <string name="ytd_empty">Нажмите стрелку рядом с треком, чтобы слушать без интернета. Файлы хранятся в AnAmp на этом устройстве.</string>
+    <string name="ytd_progress">Загрузка %1$d из %2$d</string>
+    <string name="ytd_failed">Не удалось скачать треки (%1$d). Проверьте доступность музыки, память и подключение.</string>
+    <string name="ytd_ready">В загрузках · %1$d</string>
+    <string name="ytd_stream">Онлайн · %1$d</string>
+    <string name="ytd_stream_empty">Включите трек или добавьте его в очередь YouTube через меню.</string>
+</resources>

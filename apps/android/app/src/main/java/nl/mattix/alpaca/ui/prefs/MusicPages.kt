@@ -202,7 +202,7 @@ internal fun ProfilePage(vm: WinampViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun NameEditor(label: Int, initial: String, limit: Int = 80, onClose: () -> Unit, save: suspend (String) -> Boolean) {
+internal fun NameEditor(label: Int, initial: String, limit: Int = 80, onClose: () -> Unit, save: suspend (String) -> Boolean) {
     var value by remember { mutableStateOf(initial) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }

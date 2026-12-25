@@ -1057,6 +1057,7 @@ public final class ImportActivity extends AppCompatActivity {
         String scFallbackLabel="☁ "+tr("Search SoundCloud","Найти на SoundCloud","Buscar en SoundCloud");
         List<String> options=new ArrayList<>();
         if (OnlineMusic.supports(t.sourceId)) options.add(providerPlay);
+        if (OnlineMusic.canDownload(t)) options.add(getString(R.string.ytd_download) + " · YouTube");
         options.add(selectedIds.contains(t.id)?tr("Deselect track","Снять выделение","Deseleccionar"):tr("Select track ☑","Выбрать трек ☑","Seleccionar ☑"));
         if(!t.ready())options.add(scFallbackLabel);
         if(!t.candidates.equals("[]"))options.add(tr("Choose / change Soulseek match","Выбрать / сменить источник Soulseek","Elegir / cambiar fuente Soulseek"));
@@ -1071,6 +1072,7 @@ public final class ImportActivity extends AppCompatActivity {
         actionMenu(t.title,options.toArray(new String[0]),i->{
             String action=options.get(i);
             if (action.equals(providerPlay)) OnlineMusic.openImported(this, t);
+            else if (action.equals(getString(R.string.ytd_download) + " · YouTube")) OnlineMusic.downloadImported(this, t);
             else if(action.equals(tr("Select track ☑","Выбрать трек ☑","Seleccionar ☑"))||action.equals(tr("Deselect track","Снять выделение","Deseleccionar")))toggleSelect(t.id);
             else if(action.equals(scFallbackLabel)){searchSoundCloudForTrack(t);}
             else if(action.startsWith("Choose /")||action.startsWith("Выбрать /")||action.startsWith("Elegir /"))review(t,0);

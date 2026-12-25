@@ -21,6 +21,11 @@ class PlaylistLibrary(
         val trackCount: Int,
     )
 
+    internal fun names(): List<String> = dir.listFiles().orEmpty()
+        .filter { it.isFile && it.extension == EXTENSION }.map { it.nameWithoutExtension }.sortedBy { it.lowercase() }
+
+    internal fun exists(name: String) = fileFor(name).exists()
+
     /** Every saved list, by name; unreadable files are skipped. */
     fun list(): List<Entry> =
         dir

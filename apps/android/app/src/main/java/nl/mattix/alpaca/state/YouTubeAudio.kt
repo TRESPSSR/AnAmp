@@ -44,7 +44,7 @@ internal class YouTubeAudio(
     }
 }
 
-private fun isAudioUrl(value: String) = runCatching {
+internal fun isAudioUrl(value: String) = runCatching {
     val u = URI(value)
     u.scheme == "https" && u.userInfo == null && u.port in listOf(-1, 443) &&
         u.host?.endsWith(".googlevideo.com", ignoreCase = true) == true

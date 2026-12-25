@@ -35,6 +35,7 @@ import nl.mattix.alpaca.state.OnlineBackend
 import nl.mattix.alpaca.state.OnlineMusic
 import nl.mattix.alpaca.state.OnlineService
 import nl.mattix.alpaca.state.PlaybackRoot
+import nl.mattix.alpaca.state.PlayerTabs
 
 @Composable
 internal fun OnlineMusicWindow(onPlayer: () -> Unit) {
@@ -191,6 +192,7 @@ private fun Catalog(service: OnlineService, queue: PlaybackBackend) {
                         focus.clearFocus()
                         val at = if (showQueue) index else tracks.indexOfFirst { it.uri == track.uri }
                         if (at >= 0) queue.playAt(at) else {
+                            (queue as? PlayerTabs)?.prepareLocal(false)
                             val end = queue.state.value.queue.size
                             queue.enqueue(listOf(track))
                             queue.playAt(end)

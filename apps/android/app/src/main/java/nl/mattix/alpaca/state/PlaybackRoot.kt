@@ -65,7 +65,7 @@ object PlaybackRoot {
         // the headset button and the foreground service. It is given the composite, so the
         // session covers every source's rows and not only the phone's. What it hands back
         // is the player the windows and the widget drive
-        val driven = Media3PlaybackHost.host(app, player)
+        val driven = PlayerTabs(Media3PlaybackHost.host(app, player), app.filesDir, scope)
         built = driven
         resume(app, driven)
         startMirroring(app, driven)

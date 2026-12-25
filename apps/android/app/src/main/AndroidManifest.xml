@@ -119,6 +119,10 @@
             android:theme="@style/Theme.Eva.Imports"
             android:windowSoftInputMode="adjustResize" />
         <service
+            android:name=".state.YouTubeDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <service
             android:name="org.acoustixaudio.eva.importer.ImportService"
             android:exported="false"
             android:foregroundServiceType="dataSync"

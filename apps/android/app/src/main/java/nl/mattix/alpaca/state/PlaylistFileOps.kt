@@ -36,6 +36,10 @@ class PlaylistFileOps(
     private val queue: PlaylistOps = PlaylistOps(state, facade, Words.of(app)),
     /** Where the file and library work happens. */
     private val io: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
+    private val onSaved: () -> Unit = {},
+    private val onOpenNamed: ((String, List<Track>) -> Unit)? = null,
+    private val onRename: (String, String) -> Unit = { _, _ -> },
+    private val prepareLocal: (Boolean) -> Unit = {},
     /** Told the name of a saved list once it is deleted, so the library window can drop its row. */
     private val onListDeleted: (String) -> Unit = {},
     /** Told the rows of a saved list once they are read; see [FolderAccessOps.listRead]. */
@@ -48,6 +52,7 @@ class PlaylistFileOps(
     internal fun openImport(id: String) {
         if (!id.matches(Regex("[a-f0-9-]{36}"))) return
         scope.launch {
+            var label = ""
             val result =
                 withContext(io) {
                     runCatching {
@@ -62,7 +67,7 @@ class PlaylistFileOps(
                                         Track("import:${row.id}", row.artist, row.title, row.duration, uri = row.uri)
                                     }
                             if (tracks.isEmpty()) return@use emptyList()
-                            val label = "${collection.title.take(70)} · ${id.take(8)}"
+                            label = "${collection.title.take(70)} · ${id.take(8)}".replace(Regex("[/\\\\\\p{Cntrl}]"), " ").trim()
                             tracks.takeIf { listsLibrary.save(label, tracks) }
                         }
                     }.getOrNull()
@@ -71,7 +76,7 @@ class PlaylistFileOps(
                 result == null -> importNotice(R.string.anamp_import_failed)
                 result.isEmpty() -> importNotice(R.string.anamp_import_empty)
                 else -> {
-                    facade.setQueue(result)
+                    onOpenNamed?.invoke(label, result) ?: facade.setQueue(result)
                     state.importOpened = true
                     app.getSharedPreferences("anamp-import-player", 0).edit().putString("current", id).apply()
                 }
@@ -91,13 +96,13 @@ class PlaylistFileOps(
         scope.launch {
             val tracks = withContext(io) { listsLibrary.load(name) } ?: return@launch
             onListRead(tracks)
-            facade.setQueue(tracks)
+            onOpenNamed?.invoke(name, tracks) ?: facade.setQueue(tracks)
         }
     }
 
     internal suspend fun saveNewPlaylist(name: String): Boolean {
         val tracks = state.playlist.toList()
-        return withContext(io) { tracks.isNotEmpty() && listsLibrary.saveNew(name, tracks) }
+        return withContext(io) { tracks.isNotEmpty() && listsLibrary.saveNew(name, tracks) }.also { if (it) onSaved() }
     }
 
     internal suspend fun deleteSavedPlaylist(name: String): Boolean {
@@ -107,7 +112,7 @@ class PlaylistFileOps(
     }
 
     internal suspend fun renameSavedPlaylist(from: String, to: String): Boolean =
-        withContext(io) { listsLibrary.rename(from, to.trim().take(80)) }
+        withContext(io) { listsLibrary.rename(from, to.trim().take(80)) }.also { if (it) onRename(from, to.trim().take(80)) }
 
     /**
      * Re-finds restored rows whose uri does not open, once the library can be read.
@@ -168,9 +173,10 @@ class PlaylistFileOps(
             // persist the grant first: the picker's grant ends with the process
             store.remember(uri)
             val track = withContext(io) { mediaFiles.readAdded(uri) }
-            val base = if (replace) emptyList() else state.playlist
+            prepareLocal(replace)
+            val base = if (replace) emptyList() else facade.state.value.queue
             val at = base.size
-            facade.setQueue(base + track, if (thenPlay) at else state.currentIndex)
+            facade.setQueue(base + track, if (thenPlay) at else facade.state.value.currentIndex)
             if (thenPlay) facade.playAt(at)
         }
     }
@@ -198,7 +204,8 @@ class PlaylistFileOps(
             // The whole folder is added at once, each row named by its file, because the
             // per-file tag read is slow.
             val arriving = FolderScan.arrivals(files, System.nanoTime()) { tree.uriFor(it).toString() }
-            val base = if (replace) emptyList() else state.playlist
+            prepareLocal(replace)
+            val base = if (replace) emptyList() else facade.state.value.queue
             facade.setQueue(base + arriving)
             // Play directory... starts at the top of what was picked; ADD > DIR leaves the
             // player where it was
@@ -276,7 +283,7 @@ class PlaylistFileOps(
                     ).trim()
                     .ifEmpty { app.getString(R.string.playlist_default_name) }
             scope.launch {
-                withContext(io) { listsLibrary.save(name, tracks) }
+                if (withContext(io) { listsLibrary.save(name, tracks) }) onSaved()
             }
         }
     }
@@ -310,7 +317,10 @@ class PlaylistFileOps(
                         }
                     }.onFailure { Log.w(TAG, "Could not load the playlist", it) }.getOrNull()
                 }
-            if (saved != null) facade.setQueue(saved.tracks, saved.currentIndex)
+            if (saved != null) {
+                if (saved.tracks.getOrNull(saved.currentIndex)?.youtubeRow() != true) prepareLocal(true)
+                facade.setQueue(saved.tracks, saved.currentIndex)
+            }
         }
     }
 

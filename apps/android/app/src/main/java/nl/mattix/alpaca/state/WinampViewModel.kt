@@ -87,6 +87,7 @@ class WinampViewModel
         override val state = WinampState()
 
         private val backend = createBackend(viewModelScope)
+        internal val tabs get() = backend as? PlayerTabs
         private val facade = PlayerFacade(backend)
 
         /** Not a constructor parameter: tests reach it through the prefs the app writes. */
@@ -400,7 +401,8 @@ class WinampViewModel
                 namedElsewhere = {
                     val lists = playlistLibrary.uris()
                     val bookmarks = bookmarkStore.uris()
-                    if (lists == null || bookmarks == null) null else lists + bookmarks
+                    val parked = PlayerTabs.saved(app)
+                    if (lists == null || bookmarks == null || parked == null) null else lists + bookmarks + parked
                 },
             )
 
@@ -424,7 +426,11 @@ class WinampViewModel
                 library,
                 mediaFiles,
                 playlistLibrary,
-                onListDeleted = libraryOps::savedListDeleted,
+                onListDeleted = { name -> libraryOps.savedListDeleted(name); tabs?.deleted(name) },
+                onRename = { from, to -> tabs?.renamed(from, to) },
+                onSaved = { tabs?.refresh() },
+                onOpenNamed = tabs?.let { it::openNamed },
+                prepareLocal = { replace -> tabs?.prepareLocal(replace) },
                 onListRead = folderAccess::listRead,
             )
 

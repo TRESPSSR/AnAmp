@@ -1,0 +1,17 @@
+<resources>
+    <string name="ytd_disk_error">Could not save a playlist. Check available device storage.</string>
+    <string name="ytd_retry">Retry</string>
+    <string name="ytd_offline">Offline</string>
+    <string name="ytd_downloads">Downloads</string>
+    <string name="ytd_download">Download</string>
+    <string name="ytd_new">New offline playlist</string>
+    <string name="ytd_all">Download all</string>
+    <string name="ytd_count">Download %1$d tracks?</string>
+    <string name="ytd_note">Audio is saved inside AnAmp on this device. Downloads use your current connection and are removed if you uninstall AnAmp.</string>
+    <string name="ytd_empty">Tap the download arrow beside a song to listen offline. Saved audio stays in AnAmp on this device.</string>
+    <string name="ytd_progress">Downloading %1$d of %2$d</string>
+    <string name="ytd_failed">Could not download %1$d tracks. Check availability, storage and connection.</string>
+    <string name="ytd_ready">Saved to Downloads · %1$d</string>
+    <string name="ytd_stream">Streaming · %1$d</string>
+    <string name="ytd_stream_empty">Play a song or use its menu to add it to the YouTube queue.</string>
+</resources>

@@ -114,6 +114,7 @@ internal object OnlineMusic {
     val sources = OnlineService.entries.map(::OnlineSource)
     var catalog by mutableStateOf<OnlineService?>(null)
     var active by mutableStateOf<OnlineBackend?>(null)
+    var showDownloads by mutableStateOf(false)
     var showAccount by mutableStateOf(false)
     fun open(service: OnlineService) {
         if (active?.service != service) active?.hide()
@@ -122,13 +123,29 @@ internal object OnlineMusic {
     @JvmStatic fun supports(id: String?): Boolean =
         id != null && OnlineService.entries.any { it.address.matches(id) }
 
+    @JvmStatic fun canDownload(row: ImportTrack) = OnlineService.YOUTUBE.address.matches(row.sourceId)
+
+    @JvmStatic fun downloadImported(context: Context, row: ImportTrack) {
+        if (!canDownload(row)) return
+        YouTubeDownloads.add(context, listOf(Track(row.sourceId, row.artist, row.title, row.duration, uri = row.sourceId)))
+        showDownloads = true
+        open(OnlineService.YOUTUBE)
+        context.startActivity(Intent(context, MainActivity::class.java).putExtra(MainActivity.SHOW_THE_APP, true)
+            .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
+
     @JvmStatic fun openImported(context: Context, row: ImportTrack) {
         if (!supports(row.sourceId)) return
         val queue = PlaybackRoot.backend(context)
-        val tracks = queue.state.value.queue
-        val at = tracks.indexOfFirst { it.uri == row.sourceId }
-        if (at < 0) queue.enqueue(listOf(Track(row.sourceId, row.artist, row.title, row.duration, uri = row.sourceId)))
-        queue.playAt(if (at >= 0) at else tracks.size)
+        val song = Track(row.sourceId, row.artist, row.title, row.duration, uri = row.sourceId)
+        if (queue is PlayerTabs && song.youtubeRow()) queue.addStream(listOf(song), 0)
+        else {
+            (queue as? PlayerTabs)?.prepareLocal(false)
+            val tracks = queue.state.value.queue
+            val at = tracks.indexOfFirst { it.uri == row.sourceId }
+            if (at < 0) queue.enqueue(listOf(song))
+            queue.playAt(if (at >= 0) at else tracks.size)
+        }
         context.startActivity(
             Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.SHOW_THE_APP, true)

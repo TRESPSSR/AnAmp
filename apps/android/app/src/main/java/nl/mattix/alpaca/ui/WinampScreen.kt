@@ -19,6 +19,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -229,24 +233,31 @@ internal fun WinampScreen(
         // rectangles, each measured against its own screen.
         if (skin != null && !vm.overlayOps.gate.showing) {
             Box(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)) {
-                PlayerSurface(
-                    vm,
-                    skin,
-                    playlistActions,
-                    libraryAccess,
-                    onPickSkin = { skinPicker(arrayOf("*/*")) },
-                    onPreferences = { nav.navigate(Screen.PREFERENCES) },
-                    onMuseum = { nav.navigate(Screen.MUSEUM) },
-                    onExit = {
-                        vm.exit() // stops playback + the media notification service
-                        (context as? Activity)?.finish()
-                    },
-                    // minimize moves the task to the back; playback continues
-                    onMinimize = { (context as? Activity)?.moveTaskToBack(true) },
-                    onOverlaySettings = { tryStart { context.startActivity(overlaySettingsIntent(context)) } },
-                    onFloatingChanged = onFloatingChanged,
-                    wal = wal,
-                )
+                val tabsVisible = vm.tabs != null && vm.state.plVisible && !vm.state.visualizerFullscreen &&
+                    !vm.state.libraryOpen && wal?.layout?.classicWindows?.get("pledit") != "shade"
+                val tabHeight = if (vm.state.sideways) 34.dp else 40.dp
+                Box(Modifier.fillMaxSize().padding(bottom = if (tabsVisible) tabHeight else 0.dp)) {
+                    PlayerSurface(
+                        vm,
+                        skin,
+                        playlistActions,
+                        libraryAccess,
+                        onPickSkin = { skinPicker(arrayOf("*/*")) },
+                        onPreferences = { nav.navigate(Screen.PREFERENCES) },
+                        onMuseum = { nav.navigate(Screen.MUSEUM) },
+                        onExit = {
+                            vm.exit() // stops playback + the media notification service
+                            (context as? Activity)?.finish()
+                        },
+                        // minimize moves the task to the back; playback continues
+                        onMinimize = { (context as? Activity)?.moveTaskToBack(true) },
+                        onOverlaySettings = { tryStart { context.startActivity(overlaySettingsIntent(context)) } },
+                        onFloatingChanged = onFloatingChanged,
+                        wal = wal,
+                    )
+                }
+                if (tabsVisible) PlaylistTabs(vm, skin.pledit, Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth().navigationBarsPadding().height(tabHeight))
             }
         }
         NavHost(

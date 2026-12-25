@@ -42,6 +42,9 @@ import nl.mattix.alpaca.core.model.Transport
 import nl.mattix.alpaca.core.model.displayName
 import nl.mattix.alpaca.core.playback.PlaybackBackend
 import nl.mattix.alpaca.state.OnlineService
+import nl.mattix.alpaca.state.OnlineMusic
+import nl.mattix.alpaca.state.PlayerTabs
+import nl.mattix.alpaca.state.YouTubeDownloads
 import nl.mattix.alpaca.state.LibraryList
 import nl.mattix.alpaca.state.playlistLink
 import org.acoustixaudio.eva.importer.ImportWebCatalog
@@ -53,6 +56,12 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
     val focus = LocalFocusManager.current
     val service = OnlineService.YOUTUBE
     val session = rememberLibrarySession()
+    val tabs = queue as PlayerTabs
+    val download by YouTubeDownloads.status.collectAsState()
+    var offline by rememberSaveable { mutableStateOf(OnlineMusic.showDownloads) }
+    LaunchedEffect(OnlineMusic.showDownloads) {
+        if (OnlineMusic.showDownloads) { offline = true; OnlineMusic.showDownloads = false }
+    }
     var library by rememberSaveable { mutableStateOf(false) }
     var personal by remember { mutableStateOf("") }
     var origin by remember { mutableStateOf<android.accounts.Account?>(null) }
@@ -68,16 +77,21 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
     val selection by remember(queue) {
         queue.state.map { Triple(it.queue, it.currentIndex, it.transport) }.distinctUntilChanged()
     }.collectAsState(initial = queue.state.value.let { Triple(it.queue, it.currentIndex, it.transport) })
-    val (tracks, index, transport) = selection
+    val (activeTracks, index, transport) = selection
+    val tracks = if (tabs.selected == PlayerTabs.STREAM) activeTracks else tabs.rows(PlayerTabs.STREAM)
+    val downloaded = if (tabs.selected == PlayerTabs.DOWNLOADS) activeTracks else tabs.rows(PlayerTabs.DOWNLOADS)
+    val savedIds = remember(downloaded) { downloaded.mapTo(mutableSetOf()) { "youtube:" + it.id.removePrefix("offline:") } }
+    fun openDownloads() { focus.clearFocus(); showQueue = false; offline = true }
     val health by remember(queue) {
         queue.state.map { it.connecting to it.notice }.distinctUntilChanged()
     }.collectAsState(initial = queue.state.value.let { it.connecting to it.notice })
-    val current = tracks.getOrNull(index)
+    val current = activeTracks.getOrNull(index)
     val home = query.isEmpty() && personal.isEmpty()
     val bookmark = remember(query) { playlistLink(query) }
     val radioSeed = current?.takeIf { service.address.matches(it.uri.orEmpty()) }
     fun browse(value: String, title: String = "", item: String = "") {
         library = false
+        offline = false
         personal = item
         origin = if (item.isEmpty()) null else session.account
         focus.clearFocus()
@@ -96,26 +110,23 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
         browse("https://music.youtube.com/watch?v=$id&list=RDAMVM$id", context.getString(R.string.yt_based, track.title))
     }
     fun add(songs: List<Track>) {
-        queue.enqueue(songs)
+        tabs.addStream(songs)
         Toast.makeText(context, context.getString(R.string.online_added, songs.size), Toast.LENGTH_SHORT).show()
     }
     fun start(songs: List<Track>, at: Int, wholeList: Boolean = false) {
         focus.clearFocus()
-        if (showQueue) {
-            queue.playAt(at)
+        if (offline || showQueue) {
+            tabs.select(if (offline) PlayerTabs.DOWNLOADS else PlayerTabs.STREAM, at)
             return
         }
         // Opening a mix appends it once. Preserve the user's existing queue and duplicate positions.
         val group = if (wholeList || personal.isNotEmpty() || query.startsWith("https://")) songs else listOf(songs[at])
         val offset = if (group.size == 1) 0 else at
-        val before = queue.state.value.queue
-        val found = if (group.size == 1) before.indexOfFirst { it.uri == group[0].uri }
-            else java.util.Collections.lastIndexOfSubList(before, group)
-        if (found < 0) queue.enqueue(group)
-        queue.playAt((if (found < 0) before.size else found) + offset)
+        tabs.addStream(group, offset)
     }
     fun back() {
         when {
+            offline -> offline = false
             showQueue -> showQueue = false
             personal.isNotEmpty() -> openLibrary()
             library || !home -> { input = ""; browse("") }
@@ -161,7 +172,7 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!home || showQueue || library) IconButton(onClick = ::back) {
+            if (!home || showQueue || library || offline) IconButton(onClick = ::back) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.yt_home))
             }
             Text(service.label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
@@ -182,23 +193,26 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
             },
         )
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = home && !library && !showQueue, onClick = { input = ""; browse("") },
+            FilterChip(selected = home && !library && !showQueue && !offline, onClick = { input = ""; browse("") },
                 label = { Text(stringResource(R.string.yt_home)) })
-            FilterChip(selected = library && !showQueue, onClick = ::openLibrary,
+            FilterChip(selected = library && !showQueue && !offline, onClick = ::openLibrary,
                 label = { Text(stringResource(R.string.account_library)) })
-            FilterChip(selected = showQueue, onClick = { focus.clearFocus(); showQueue = !showQueue },
-                label = { Text(stringResource(R.string.online_queue, tracks.size)) })
+            FilterChip(selected = offline, onClick = ::openDownloads,
+                label = { Text(stringResource(R.string.ytd_downloads)) })
+            FilterChip(selected = showQueue, onClick = { focus.clearFocus(); offline = false; showQueue = !showQueue },
+                label = { Text(stringResource(R.string.ytd_stream, tracks.size)) })
             if (radioSeed != null) AssistChip(onClick = { radio(radioSeed) },
                 label = { Text(stringResource(R.string.yt_radio)) })
         }
-        if (loading && !showQueue) LinearProgressIndicator(Modifier.fillMaxWidth())
-        key(query, attempt, showQueue, library, personal, session.account) {
+        DownloadsProgress(download, offline, ::openDownloads)
+        if (loading && !showQueue && !offline) LinearProgressIndicator(Modifier.fillMaxWidth())
+        key(query, attempt, showQueue, offline, library, personal, session.account) {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
-                if (!showQueue && error != 0) item {
+                if (!offline && !showQueue && error != 0) item {
                     Text(stringResource(error), Modifier.padding(vertical = 16.dp))
-                    OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.anamp_retry)) }
+                    OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.ytd_retry)) }
                 }
-                if (library && !showQueue) {
+                if (library && !showQueue && !offline) {
                     val data = session.data
                     item {
                         Text(stringResource(R.string.account_library),
@@ -248,7 +262,7 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                             )
                         }
                     }
-                } else if (home && !showQueue) {
+                } else if (home && !showQueue && !offline) {
                     item { Text(stringResource(R.string.yt_collections), style = MaterialTheme.typography.titleMedium) }
                     itemsIndexed(picks, key = { _, pick -> pick.id }) { _, pick ->
                         Row(Modifier.fillMaxWidth().clickable {
@@ -263,16 +277,20 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                         }
                     }
                 } else {
-                    val list = if (showQueue) tracks else rows
-                    if (showQueue && list.isEmpty()) item { Text(stringResource(R.string.online_queue_empty)) }
+                    val list = if (offline) downloaded else if (showQueue) tracks else rows
+                    if ((showQueue || offline) && list.isEmpty()) item {
+                        Text(stringResource(if (offline) R.string.ytd_empty else R.string.ytd_stream_empty),
+                            modifier = Modifier.padding(vertical = 16.dp))
+                    }
+                    if (showQueue && list.isNotEmpty()) item { DownloadAll(list, savedIds, download.pending) }
                     if (!showQueue && list.isNotEmpty()) item {
-                        val title = when (personal) {
+                        val title = if (offline) stringResource(R.string.ytd_downloads) else when (personal) {
                             "" -> heading
                             "likes" -> stringResource(R.string.account_likes)
                             else -> session.data?.playlists?.firstOrNull { it.id == personal }?.title.orEmpty()
                         }
                         if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2)
-                        if (bookmark != null && session.data != null) {
+                        if (!offline && bookmark != null && session.data != null) {
                             val saved = session.data?.playlists?.any { it.id == bookmark } == true
                             val name = title.ifBlank { list.first().displayName }
                             val image = "https://i.ytimg.com/vi/${list.first().uri?.substringAfter(':')}/mqdefault.jpg"
@@ -284,13 +302,16 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                                 Text(stringResource(if (saved) R.string.account_remove_list else R.string.account_save_list))
                             }
                         }
-                        if (list.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (list.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button(onClick = { start(list, 0, wholeList = true) }) { Text(stringResource(R.string.yt_play_all)) }
-                            TextButton(onClick = { add(list) }) { Text(stringResource(R.string.online_all, list.size)) }
+                            if (!offline) {
+                                TextButton(onClick = { add(list) }) { Text(stringResource(R.string.online_all, list.size)) }
+                                DownloadAll(list, savedIds, download.pending)
+                            }
                         }
                     }
                     itemsIndexed(list) { at, track ->
-                        val selected = if (showQueue) index == at else current?.uri == track.uri
+                        val selected = current?.uri == track.uri && (!(showQueue || offline) || index == at)
                         val yt = service.address.matches(track.uri.orEmpty())
                         Row(Modifier.fillMaxWidth().clickable { start(list, at) }.padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -310,18 +331,25 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                                         tint = if (liked) MaterialTheme.colorScheme.primary else LocalContentColor.current)
                                 }
                             }
-                            if (yt) IconButton(onClick = { radio(track) }) {
-                                Icon(Icons.Default.Radio, stringResource(R.string.yt_start_radio))
-                            }
-                            if (!showQueue) IconButton(onClick = { add(listOf(track)) }) {
-                                Icon(Icons.Default.Add, stringResource(R.string.yt_add))
+                            if (yt) {
+                                DownloadButton(track, track.uri in savedIds, track.uri in download.pending, ::openDownloads)
+                                Box {
+                                    var menu by remember(track.uri) { mutableStateOf(false) }
+                                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.anamp_edit)) }
+                                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.yt_add)) },
+                                            onClick = { menu = false; add(listOf(track)) })
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.yt_start_radio)) },
+                                            onClick = { menu = false; radio(track) })
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        if (current != null && radioSeed != null) {
+        if (current != null && (radioSeed != null || tabs.selected == PlayerTabs.DOWNLOADS)) {
             Surface(Modifier.fillMaxWidth().padding(bottom = 6.dp), shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
