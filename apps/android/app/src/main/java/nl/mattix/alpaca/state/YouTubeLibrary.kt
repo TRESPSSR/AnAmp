@@ -27,6 +27,25 @@ internal data class LibraryList(val id: String, val title: String, val count: In
 internal data class MusicLibrary(val channel: String, val playlists: List<LibraryList>, val likes: List<Track>)
 internal class LibraryError(val status: Int, val reason: String = "") : IOException()
 
+// Some authenticators flatten all server errors to IOException. Keep the phase, but never
+// propagate a raw account name, token or provider message to the UI or logs.
+internal fun authorizationFailure(failure: Exception): Exception {
+    if (failure is LibraryError || failure is android.accounts.OperationCanceledException ||
+        failure is kotlinx.coroutines.CancellationException) return failure
+    val reason = generateSequence<Throwable>(failure) { it.cause }.take(6).map { cause ->
+        val message = cause.message.orEmpty()
+        when {
+            message.contains("UNREGISTERED_ON_API_CONSOLE", ignoreCase = true) ||
+                message.contains("DEVELOPER_ERROR", ignoreCase = true) -> "registration"
+            cause is java.net.UnknownHostException || cause is java.net.SocketTimeoutException ||
+                cause is java.net.ConnectException -> "network"
+            cause is SecurityException -> "permission"
+            else -> null
+        }
+    }.filterNotNull().firstOrNull() ?: "provider"
+    return LibraryError(0, reason)
+}
+
 /** Only use authenticators registered with Android, and only after a system picker choice. */
 internal fun musicProviders(context: Context): List<String> {
     val installed = AccountManager.get(context).authenticatorTypes.associate { it.type to it.packageName }
@@ -49,7 +68,7 @@ internal class YouTubeLibrary(private val context: Context) {
 
     fun forget() { file.delete() }
 
-    private suspend fun token(account: Account, activity: Activity?): String =
+    private suspend fun token(account: Account, activity: Activity?): String = try {
         suspendCancellableCoroutine { continuation ->
             val callback = android.accounts.AccountManagerCallback<android.os.Bundle> { result ->
                 if (!continuation.isActive) return@AccountManagerCallback
@@ -70,6 +89,9 @@ internal class YouTubeLibrary(private val context: Context) {
             }
             continuation.invokeOnCancellation { future.cancel(true) }
         }
+    } catch (failure: Exception) {
+        throw authorizationFailure(failure)
+    }
 
     private suspend fun <T> authorized(account: Account, activity: Activity?, action: suspend (LibraryApi) -> T): T {
         if (account.type !in musicProviders(context)) throw LibraryError(401)

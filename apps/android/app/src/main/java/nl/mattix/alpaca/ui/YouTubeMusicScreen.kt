@@ -147,8 +147,8 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
             }
         } catch (cancel: CancellationException) {
             throw cancel
-        } catch (_: nl.mattix.alpaca.state.LibraryError) {
-            error = R.string.account_unavailable
+        } catch (failure: nl.mattix.alpaca.state.LibraryError) {
+            error = libraryMessage(failure)
         } catch (_: IllegalArgumentException) {
             error = R.string.online_link
         } catch (_: Exception) {

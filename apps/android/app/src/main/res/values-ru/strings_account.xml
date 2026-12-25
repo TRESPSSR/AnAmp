@@ -13,7 +13,12 @@
     <string name="account_cancelled">Подключение отменено. Можно слушать музыку без входа.</string>
     <string name="account_denied">YouTube отказал в доступе. Проверьте разрешения аккаунта. Google может потребовать регистрацию этой сборки.</string>
     <string name="account_quota">Лимит запросов YouTube исчерпан. Повторите позже.</string>
-    <string name="account_unavailable">Не удалось проверить медиатеку. Проверьте сеть и настройки аккаунта, затем повторите.</string>
+    <string name="account_unavailable">Не удалось загрузить медиатеку YouTube. Повторите позже.</string>
+    <string name="account_registration">Google не предоставил этой сборке AnAmp доступ к YouTube. Разработчику нужно зарегистрировать приложение и включить YouTube API. Можно использовать поиск или вставить ссылку на открытый плейлист.</string>
+    <string name="account_provider_failed">Сервис входа не смог авторизовать AnAmp. Возможно, Google требует регистрации приложения. Можно использовать поиск или вставить ссылку на открытый плейлист.</string>
+    <string name="account_network">Не удалось связаться с YouTube. Проверьте подключение и повторите попытку.</string>
+    <string name="account_picker_failed">Android не смог открыть выбор аккаунта. Проверьте, включён ли сервис входа.</string>
+    <string name="account_channel_required">Создайте канал YouTube для этого аккаунта и повторите попытку.</string>
     <string name="account_missing">Аккаунты не найдены. После установки откройте MicroG RE один раз и вернитесь сюда.</string>
     <string name="account_get_microg">Скачать MicroG RE с GitHub</string>
     <string name="account_choose">Продолжить через %1$s</string>

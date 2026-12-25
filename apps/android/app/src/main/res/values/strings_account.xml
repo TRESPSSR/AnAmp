@@ -13,7 +13,12 @@
     <string name="account_cancelled">No account connected. You can keep listening as a guest.</string>
     <string name="account_denied">YouTube declined library access. Check the account permission. Google may require registration for this build.</string>
     <string name="account_quota">YouTube’s request limit was reached. Try again later.</string>
-    <string name="account_unavailable">Could not verify the library. Check the network and account provider, then try again.</string>
+    <string name="account_unavailable">YouTube could not load this library. Try again later.</string>
+    <string name="account_registration">Google has not enabled YouTube access for this AnAmp build. The developer needs to register the app and enable the YouTube API. You can still search or paste a public playlist link.</string>
+    <string name="account_provider_failed">The account provider could not authorize AnAmp. Google may require app registration. You can still search or paste a public playlist link.</string>
+    <string name="account_network">Could not reach YouTube. Check your connection and try again.</string>
+    <string name="account_picker_failed">Android could not open the account picker. Check that your account provider is enabled.</string>
+    <string name="account_channel_required">Set up a YouTube channel for this account, then try again.</string>
     <string name="account_missing">No account provider found. Open MicroG RE once after installing it, then return here.</string>
     <string name="account_get_microg">Get MicroG RE on GitHub</string>
     <string name="account_choose">Continue with %1$s</string>

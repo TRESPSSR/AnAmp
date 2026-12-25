@@ -32,6 +32,16 @@ import kotlinx.coroutines.launch
 import nl.mattix.alpaca.R
 import nl.mattix.alpaca.state.*
 
+internal fun libraryMessage(error: LibraryError): Int = when {
+    error.reason in setOf("registration", "accessNotConfigured", "SERVICE_DISABLED") -> R.string.account_registration
+    error.reason == "provider" -> R.string.account_provider_failed
+    error.reason == "network" -> R.string.account_network
+    error.reason in setOf("quotaExceeded", "dailyLimitExceeded") || error.status == 429 -> R.string.account_quota
+    error.reason == "youtubeSignupRequired" -> R.string.account_channel_required
+    error.reason == "permission" || error.status == 401 || error.status == 403 -> R.string.account_denied
+    else -> R.string.account_unavailable
+}
+
 internal class LibrarySession(private val app: Context, private val scope: CoroutineScope) {
     private val client = YouTubeLibrary(app)
     var showAccount by mutableStateOf(false)
@@ -78,16 +88,15 @@ internal class LibrarySession(private val app: Context, private val scope: Corou
             } catch (e: CancellationException) {
                 throw e
             } catch (_: OperationCanceledException) {
-                error = R.string.account_cancelled
+                if (request == revision) error = R.string.account_cancelled
             } catch (e: LibraryError) {
-                error = when {
-                    e.reason in setOf("quotaExceeded", "dailyLimitExceeded") -> R.string.account_quota
-                    e.status == 401 || e.status == 403 -> R.string.account_denied
-                    else -> R.string.account_unavailable
-                }
-                if (e.status == 401 || error == R.string.account_denied) disconnect()
+                if (request != revision) return@launch
+                error = libraryMessage(e)
+                if (error == R.string.account_denied || error == R.string.account_registration) disconnect()
+            } catch (_: java.io.IOException) {
+                if (request == revision) error = R.string.account_network
             } catch (_: Exception) {
-                error = R.string.account_unavailable
+                if (request == revision) error = R.string.account_unavailable
             } finally {
                 if (request == revision) busy = false
             }
@@ -149,7 +158,7 @@ internal fun MusicAccountButton(session: LibrarySession, onLibrary: () -> Unit, 
             picker.launch(AccountManager.newChooseAccountIntent(null, null, arrayOf(type), null, null, null, null))
         } catch (_: Exception) {
             awaitingChoice = false
-            session.error = R.string.account_unavailable
+            session.error = R.string.account_picker_failed
         }
     }
     IconButton(onClick = { session.showAccount = true }) {

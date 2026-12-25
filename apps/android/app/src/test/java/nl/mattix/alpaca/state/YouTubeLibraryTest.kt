@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package nl.mattix.alpaca.state
 
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
+import nl.mattix.alpaca.R
+import nl.mattix.alpaca.ui.libraryMessage
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -12,6 +15,30 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class YouTubeLibraryTest {
+    @Test fun microGRegistrationFailureIsNotReportedAsOffline() {
+        val failure = IOException("provider", IOException("UNREGISTERED_ON_API_CONSOLE"))
+        val error = authorizationFailure(failure) as LibraryError
+        assertEquals(R.string.account_registration, libraryMessage(error))
+        assertNull(error.message)
+        assertNull(error.cause)
+        assertEquals(R.string.account_registration, libraryMessage(LibraryError(403, "accessNotConfigured")))
+    }
+
+    @Test fun filteredProviderErrorsDoNotClaimNetworkFailureOrSuccessfulSignIn() {
+        assertEquals(R.string.account_provider_failed, libraryMessage(authorizationFailure(IOException()) as LibraryError))
+        assertEquals(R.string.account_network, libraryMessage(authorizationFailure(java.net.UnknownHostException()) as LibraryError))
+        assertEquals(R.string.account_denied, libraryMessage(LibraryError(403, "forbidden")))
+        assertEquals(R.string.account_quota, libraryMessage(LibraryError(403, "quotaExceeded")))
+        assertEquals(R.string.account_channel_required, libraryMessage(LibraryError(401, "youtubeSignupRequired")))
+    }
+
+    @Test fun cancellationSurvivesProviderMapping() {
+        val canceled = android.accounts.OperationCanceledException()
+        val stopped = kotlinx.coroutines.CancellationException()
+        assertSame(canceled, authorizationFailure(canceled))
+        assertSame(stopped, authorizationFailure(stopped))
+    }
+
     @Test fun libraryLoadsChannelListsAndOnlyMusicLikes() = runBlocking {
         val requests = mutableListOf<String>()
         val library = LibraryApi("fixture") { request ->
