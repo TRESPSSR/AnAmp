@@ -86,7 +86,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.mattix.alpaca.R
-import nl.mattix.alpaca.mobile.AlpacaMobileTheme
+import nl.mattix.alpaca.ui.AnAmpTheme
 import nl.mattix.alpaca.mobile.AlpacaPrimaryButton
 import nl.mattix.alpaca.mobile.AlpacaSnackbarHost
 import nl.mattix.alpaca.mobile.AlpacaTokens
@@ -148,7 +148,7 @@ fun OnlineSkinsScreen(
     // Which of the two the back gesture is about has to hold for the whole gesture, so the museum's
     // pull depends on the skin that is leaving, not the one that is open. With a skin open the
     // gesture belongs to the skin.
-    AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
+    AnAmpTheme(darkTheme = isSystemInDarkTheme()) {
         val palette = LocalAlpacaPalette.current
         Surface(
             modifier.fillMaxSize().pulledAside(pull, drawn = leaving == null),

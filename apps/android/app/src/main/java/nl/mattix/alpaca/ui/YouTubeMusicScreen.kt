@@ -5,6 +5,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -48,6 +50,10 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val service = OnlineService.YOUTUBE
+    val session = rememberLibrarySession()
+    var library by rememberSaveable { mutableStateOf(false) }
+    var personal by remember { mutableStateOf("") }
+    var origin by remember { mutableStateOf<android.accounts.Account?>(null) }
     var input by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var heading by rememberSaveable { mutableStateOf("") }
@@ -65,14 +71,22 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
         queue.state.map { it.connecting to it.notice }.distinctUntilChanged()
     }.collectAsState(initial = queue.state.value.let { it.connecting to it.notice })
     val current = tracks.getOrNull(index)
-    val home = query.isEmpty()
+    val home = query.isEmpty() && personal.isEmpty()
     val radioSeed = current?.takeIf { service.address.matches(it.uri.orEmpty()) }
-    fun browse(value: String, title: String = "") {
+    fun browse(value: String, title: String = "", item: String = "") {
+        library = false
+        personal = item
+        origin = if (item.isEmpty()) null else session.account
         focus.clearFocus()
         showQueue = false
-        query = value.trim()
-        heading = title
+        query = if (item.isNotEmpty()) "" else value.trim()
+        heading = if (item.isNotEmpty()) "" else title
         attempt++
+    }
+    fun openLibrary() {
+        browse("")
+        input = ""
+        library = true
     }
     fun radio(track: Track) {
         val id = track.uri?.takeIf { service.address.matches(it) }?.substringAfter(':') ?: return
@@ -89,7 +103,7 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
             return
         }
         // Opening a mix appends it once. Preserve the user's existing queue and duplicate positions.
-        val group = if (wholeList || query.startsWith("https://")) songs else listOf(songs[at])
+        val group = if (wholeList || personal.isNotEmpty() || query.startsWith("https://")) songs else listOf(songs[at])
         val offset = if (group.size == 1) 0 else at
         val before = queue.state.value.queue
         val found = if (group.size == 1) before.indexOfFirst { it.uri == group[0].uri }
@@ -97,19 +111,34 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
         if (found < 0) queue.enqueue(group)
         queue.playAt((if (found < 0) before.size else found) + offset)
     }
-    BackHandler {
+    fun back() {
         when {
             showQueue -> showQueue = false
-            !home -> { input = ""; browse("") }
+            personal.isNotEmpty() -> openLibrary()
+            library || !home -> { input = ""; browse("") }
             else -> onPlayer()
         }
     }
-    LaunchedEffect(query, attempt) {
+    LaunchedEffect(session.account, origin) {
+        if (origin != null && origin != session.account) openLibrary()
+    }
+    BackHandler { back() }
+    LaunchedEffect(query, attempt, library, personal, origin) {
+        if (library) {
+            loading = false
+            rows = emptyList()
+            error = 0
+            return@LaunchedEffect
+        }
         error = 0
         rows = emptyList()
         loading = true
         try {
-            if (home) {
+            if (personal.isNotEmpty()) {
+                val selection = session.songs(personal)
+                if (origin == session.account) rows = selection
+                if (rows.isEmpty()) error = R.string.online_empty
+            } else if (home) {
                 if (picks.isEmpty()) picks = withContext(Dispatchers.IO) { ImportWebCatalog.youtubePicks() }
                 if (picks.isEmpty()) error = R.string.online_empty
             } else {
@@ -118,6 +147,8 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
             }
         } catch (cancel: CancellationException) {
             throw cancel
+        } catch (_: nl.mattix.alpaca.state.LibraryError) {
+            error = R.string.account_unavailable
         } catch (_: IllegalArgumentException) {
             error = R.string.online_link
         } catch (_: Exception) {
@@ -128,10 +159,13 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!home || showQueue) IconButton(onClick = {
-                if (showQueue) showQueue = false else { input = ""; browse("") }
-            }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.yt_home)) }
+            if (!home || showQueue || library) IconButton(onClick = ::back) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.yt_home))
+            }
             Text(service.label, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            MusicAccountButton(session, onLibrary = ::openLibrary, onDisconnected = {
+                if (library || personal.isNotEmpty()) browse("")
+            })
             IconButton(onClick = onPlayer) { Icon(Icons.Default.Close, stringResource(R.string.yt_player)) }
         }
         OutlinedTextField(
@@ -147,22 +181,69 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                 }
             },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = home && !showQueue, onClick = { input = ""; browse("") },
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = home && !library && !showQueue, onClick = { input = ""; browse("") },
                 label = { Text(stringResource(R.string.yt_home)) })
+            FilterChip(selected = library && !showQueue, onClick = ::openLibrary,
+                label = { Text(stringResource(R.string.account_library)) })
             FilterChip(selected = showQueue, onClick = { focus.clearFocus(); showQueue = !showQueue },
                 label = { Text(stringResource(R.string.online_queue, tracks.size)) })
             if (radioSeed != null) AssistChip(onClick = { radio(radioSeed) },
                 label = { Text(stringResource(R.string.yt_radio)) })
         }
         if (loading && !showQueue) LinearProgressIndicator(Modifier.fillMaxWidth())
-        key(query, attempt, showQueue) {
+        key(query, attempt, showQueue, library, personal, session.account) {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
                 if (!showQueue && error != 0) item {
                     Text(stringResource(error), Modifier.padding(vertical = 16.dp))
                     OutlinedButton(onClick = { attempt++ }) { Text(stringResource(R.string.anamp_retry)) }
                 }
-                if (home && !showQueue) {
+                if (library && !showQueue) {
+                    val data = session.data
+                    item {
+                        Text(data?.channel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.account_library),
+                            style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(when {
+                            session.busy -> R.string.account_loading
+                            session.error != 0 -> session.error
+                            data == null -> R.string.account_guest
+                            data.likes.isEmpty() && data.playlists.isEmpty() -> R.string.account_empty
+                            else -> R.string.account_library_hint
+                        }))
+                        if (data == null && !session.busy) {
+                            Button(onClick = { session.showAccount = true }) { Text(stringResource(R.string.account_title)) }
+                        }
+                    }
+                    if (data != null) {
+                        if (data.likes.isNotEmpty()) item {
+                            val label = stringResource(R.string.account_likes)
+                            ListItem(
+                                headlineContent = { Text(label) },
+                                supportingContent = { Text(stringResource(R.string.anamp_track_count, data.likes.size)) },
+                                leadingContent = { Icon(Icons.Default.Favorite, null, tint = MaterialTheme.colorScheme.primary) },
+                                modifier = Modifier.clickable { browse("likes", label, "likes") },
+                            )
+                            FilledTonalButton(onClick = { radio(data.likes.random()) }) {
+                                Icon(Icons.Default.Radio, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.account_mix))
+                            }
+                        }
+                        if (data.playlists.isNotEmpty()) item {
+                            Text(stringResource(R.string.account_playlists), style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(vertical = 12.dp))
+                        }
+                        itemsIndexed(data.playlists) { _, pick ->
+                            ListItem(
+                                headlineContent = { Text(pick.title) },
+                                supportingContent = { Text(stringResource(R.string.anamp_track_count, pick.count)) },
+                                leadingContent = { Cover(pick.image, Modifier.size(48.dp)) },
+                                modifier = Modifier.clickable { browse(pick.id, pick.title, pick.id) },
+                            )
+                        }
+                    }
+                } else if (home && !showQueue) {
                     item { Text(stringResource(R.string.yt_collections), style = MaterialTheme.typography.titleMedium) }
                     itemsIndexed(picks, key = { _, pick -> pick.id }) { _, pick ->
                         Row(Modifier.fillMaxWidth().clickable {
@@ -180,7 +261,12 @@ internal fun YouTubeMusicScreen(queue: PlaybackBackend, onPlayer: () -> Unit) {
                     val list = if (showQueue) tracks else rows
                     if (showQueue && list.isEmpty()) item { Text(stringResource(R.string.online_queue_empty)) }
                     if (!showQueue && list.isNotEmpty()) item {
-                        if (heading.isNotBlank()) Text(heading, style = MaterialTheme.typography.titleLarge, maxLines = 2)
+                        val title = when (personal) {
+                            "" -> heading
+                            "likes" -> stringResource(R.string.account_likes)
+                            else -> session.data?.playlists?.firstOrNull { it.id == personal }?.title.orEmpty()
+                        }
+                        if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2)
                         if (list.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { start(list, 0, wholeList = true) }) { Text(stringResource(R.string.yt_play_all)) }
                             TextButton(onClick = { add(list) }) { Text(stringResource(R.string.online_all, list.size)) }

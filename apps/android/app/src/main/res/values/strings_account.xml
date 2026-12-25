@@ -1,0 +1,23 @@
+<resources>
+    <string name="account_title">YouTube Music account</string>
+    <string name="account_library">Library</string>
+    <string name="account_likes">Liked music</string>
+    <string name="account_playlists">Your playlists</string>
+    <string name="account_mix">Radio from your likes</string>
+    <string name="account_empty">No music found. Refresh after adding songs or playlists on YouTube.</string>
+    <string name="account_connected">Connected through %1$s · Read only</string>
+    <string name="account_refresh">Refresh</string>
+    <string name="account_signout">Sign out of AnAmp</string>
+    <string name="account_local">Signing out forgets this account in AnAmp. Tracks already added to the player stay in the queue.</string>
+    <string name="account_guest">Choose your account to load playlists and liked music. Android handles sign-in. AnAmp requests read-only YouTube access. Only publicly playable tracks can stream.</string>
+    <string name="account_cancelled">No account connected. You can keep listening as a guest.</string>
+    <string name="account_denied">YouTube declined library access. Check the account permission. Google may require registration for this build.</string>
+    <string name="account_quota">YouTube’s request limit was reached. Try again later.</string>
+    <string name="account_unavailable">Could not verify the library. Check the network and account provider, then try again.</string>
+    <string name="account_missing">No account provider found. Open MicroG RE once after installing it, then return here.</string>
+    <string name="account_get_microg">Get MicroG RE on GitHub</string>
+    <string name="account_choose">Continue with %1$s</string>
+    <string name="account_switch">Switch account · %1$s</string>
+    <string name="account_library_hint">Music likes and playlists from YouTube. Tap a track to play it in AnAmp.</string>
+    <string name="account_loading">Checking your YouTube library…</string>
+</resources>

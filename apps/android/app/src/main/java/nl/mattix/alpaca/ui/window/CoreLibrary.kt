@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.LocalDensity
 import nl.mattix.alpaca.core.model.Transport
 import nl.mattix.alpaca.core.shared.ScreenTrack
 import nl.mattix.alpaca.mobile.AlpacaLibraryScreen
+import nl.mattix.alpaca.mobile.LocalAlpacaPalette
+import nl.mattix.alpaca.ui.AnAmpTheme
 import nl.mattix.alpaca.mobile.AlpacaLocale
 import nl.mattix.alpaca.mobile.LocalAlpacaStrings
 import nl.mattix.alpaca.mobile.MobileAction
@@ -109,55 +111,58 @@ fun CoreLibrary(
     val bottomPadding = with(density) { (if (imeBottom > 0) imeBottom else navBottom).toDp() }
 
     val strings = remember(systemLocaleTag()) { alpacaStringsFor(AlpacaLocale.fromTag(systemLocaleTag())) }
-    CompositionLocalProvider(LocalAlpacaStrings provides strings) {
-        AlpacaLibraryScreen(
-            bridge = bridge,
-            coverLoader = coverLoader,
-            darkTheme = isSystemInDarkTheme(),
-            revision = revision,
-            playingLocation = vm.state.currentTrack?.uri,
-            playingActive = vm.state.transport == Transport.Playing,
-            topPadding = topPadding,
-            bottomPadding = bottomPadding,
-            backTrigger = backTrigger,
-            onEffect = { effect ->
-                when (effect) {
-                    is MobileEffect.PlayTracks -> {
-                        val tracks =
-                            effect.tracks.map {
-                                ScreenTrack(
-                                    location = it.location,
-                                    title = it.title,
-                                    artist = it.artist,
-                                    lengthMs = it.lengthMs,
-                                )
-                            }
-                        vm.coreLibraryPlay.play(tracks, effect.from)
-                    }
+    AnAmpTheme {
+        CompositionLocalProvider(LocalAlpacaStrings provides strings) {
+            AlpacaLibraryScreen(
+                bridge = bridge,
+                coverLoader = coverLoader,
+                darkTheme = isSystemInDarkTheme(),
+                palette = LocalAlpacaPalette.current,
+                revision = revision,
+                playingLocation = vm.state.currentTrack?.uri,
+                playingActive = vm.state.transport == Transport.Playing,
+                topPadding = topPadding,
+                bottomPadding = bottomPadding,
+                backTrigger = backTrigger,
+                onEffect = { effect ->
+                    when (effect) {
+                        is MobileEffect.PlayTracks -> {
+                            val tracks =
+                                effect.tracks.map {
+                                    ScreenTrack(
+                                        location = it.location,
+                                        title = it.title,
+                                        artist = it.artist,
+                                        lengthMs = it.lengthMs,
+                                    )
+                                }
+                            vm.coreLibraryPlay.play(tracks, effect.from)
+                        }
 
-                    is MobileEffect.EnqueueTracks -> {
-                        val tracks =
-                            effect.tracks.map {
-                                ScreenTrack(
-                                    location = it.location,
-                                    title = it.title,
-                                    artist = it.artist,
-                                    lengthMs = it.lengthMs,
-                                )
-                            }
-                        vm.coreLibraryPlay.enqueue(tracks)
-                    }
+                        is MobileEffect.EnqueueTracks -> {
+                            val tracks =
+                                effect.tracks.map {
+                                    ScreenTrack(
+                                        location = it.location,
+                                        title = it.title,
+                                        artist = it.artist,
+                                        lengthMs = it.lengthMs,
+                                    )
+                                }
+                            vm.coreLibraryPlay.enqueue(tracks)
+                        }
 
-                    MobileEffect.SyncPhoneMedia -> {
-                        phone.markDirty()
-                    }
+                        MobileEffect.SyncPhoneMedia -> {
+                            phone.markDirty()
+                        }
 
-                    MobileEffect.CloseLibrary -> {
-                        vm.state.libraryOpen = false
+                        MobileEffect.CloseLibrary -> {
+                            vm.state.libraryOpen = false
+                        }
                     }
-                }
-            },
-            modifier = modifier,
-        )
+                },
+                modifier = modifier,
+            )
+        }
     }
 }

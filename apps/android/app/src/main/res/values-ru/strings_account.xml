@@ -1,0 +1,23 @@
+<resources>
+    <string name="account_title">Аккаунт YouTube Music</string>
+    <string name="account_library">Медиатека</string>
+    <string name="account_likes">Любимая музыка</string>
+    <string name="account_playlists">Ваши плейлисты</string>
+    <string name="account_mix">Радио по любимым трекам</string>
+    <string name="account_empty">Пока нет музыки. Добавьте треки или плейлисты на YouTube и обновите список.</string>
+    <string name="account_connected">Подключено через %1$s · Только чтение</string>
+    <string name="account_refresh">Обновить</string>
+    <string name="account_signout">Выйти из AnAmp</string>
+    <string name="account_local">Выход удалит привязку аккаунта к AnAmp. Добавленные треки останутся в очереди.</string>
+    <string name="account_guest">Выберите аккаунт для загрузки плейлистов и любимой музыки. Android запросит доступ к YouTube только для чтения. Для воспроизведения доступны публичные треки.</string>
+    <string name="account_cancelled">Подключение отменено. Можно слушать музыку без входа.</string>
+    <string name="account_denied">YouTube отказал в доступе. Проверьте разрешения аккаунта. Google может потребовать регистрацию этой сборки.</string>
+    <string name="account_quota">Лимит запросов YouTube исчерпан. Повторите позже.</string>
+    <string name="account_unavailable">Не удалось проверить медиатеку. Проверьте сеть и настройки аккаунта, затем повторите.</string>
+    <string name="account_missing">Аккаунты не найдены. После установки откройте MicroG RE один раз и вернитесь сюда.</string>
+    <string name="account_get_microg">Скачать MicroG RE с GitHub</string>
+    <string name="account_choose">Продолжить через %1$s</string>
+    <string name="account_switch">Сменить аккаунт · %1$s</string>
+    <string name="account_library_hint">Любимые треки и плейлисты YouTube. Нажмите на трек для воспроизведения в AnAmp.</string>
+    <string name="account_loading">Проверяем медиатеку YouTube…</string>
+</resources>

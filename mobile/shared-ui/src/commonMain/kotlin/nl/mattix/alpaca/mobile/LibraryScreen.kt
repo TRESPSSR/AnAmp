@@ -115,8 +115,8 @@ fun AlpacaLibraryScreen(
     onEffect: (MobileEffect) -> Unit,
     modifier: Modifier = Modifier,
     backTrigger: Int = 0,
+    palette: AlpacaPalette = AlpacaTokens.palette(darkTheme),
 ) {
-    val palette = remember(darkTheme) { AlpacaTokens.palette(darkTheme) }
     val coverCache = remember(coverLoader) { CoverCache(coverLoader) }
     val scope = rememberCoroutineScope()
 

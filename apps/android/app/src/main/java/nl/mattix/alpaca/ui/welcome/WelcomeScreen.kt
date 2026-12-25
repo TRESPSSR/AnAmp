@@ -32,7 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.mattix.alpaca.R
-import nl.mattix.alpaca.mobile.AlpacaMobileTheme
+import nl.mattix.alpaca.ui.AnAmpTheme
 import nl.mattix.alpaca.mobile.AlpacaPrimaryButton
 import nl.mattix.alpaca.mobile.AlpacaSecondaryButton
 import nl.mattix.alpaca.mobile.AlpacaTokens
@@ -69,7 +69,7 @@ fun WelcomeDialog(choice: WelcomeChoice) {
 
 @Composable
 fun WelcomeScreen(choice: WelcomeChoice) {
-    AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
+    AnAmpTheme(darkTheme = isSystemInDarkTheme()) {
         val palette = LocalAlpacaPalette.current
         Column(
             Modifier

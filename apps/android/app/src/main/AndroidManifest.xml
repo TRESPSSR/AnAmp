@@ -37,6 +37,10 @@
       pack for any source answers them.
     -->
     <queries>
+        <!-- Providers usable through the system account chooser. No account enumeration permission. -->
+        <package android:name="app.revanced.android.gms" />
+        <package android:name="com.google.android.gms" />
+        <package android:name="com.mgoogle.android.gms" />
         <intent>
             <action android:name="nl.mattix.andamp.source.BIND" />
         </intent>

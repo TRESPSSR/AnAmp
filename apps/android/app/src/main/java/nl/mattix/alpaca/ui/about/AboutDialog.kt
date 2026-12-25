@@ -12,7 +12,7 @@ import androidx.compose.ui.res.stringResource
 import nl.mattix.alpaca.BuildConfig
 import nl.mattix.alpaca.R
 import nl.mattix.alpaca.mobile.AlpacaAboutBody
-import nl.mattix.alpaca.mobile.AlpacaMobileTheme
+import nl.mattix.alpaca.ui.AnAmpTheme
 import nl.mattix.alpaca.ui.menu.AmpDialog
 
 /**
@@ -28,7 +28,7 @@ fun AboutDialog(onClose: () -> Unit) {
 @Composable
 fun AboutBody(onClose: () -> Unit) {
     val context = LocalContext.current
-    AlpacaMobileTheme(darkTheme = isSystemInDarkTheme()) {
+    AnAmpTheme(darkTheme = isSystemInDarkTheme()) {
         AlpacaAboutBody(
             appName = stringResource(R.string.app_name),
             versionLine = stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),

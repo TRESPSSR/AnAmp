@@ -100,6 +100,12 @@ internal class OnlineSource(val service: OnlineService) : ExtraSource {
     @Composable override fun Warning(signedIn: Boolean): String? = null
     @Composable override fun Page(onSignedIn: () -> Unit, onSignedOut: () -> Unit) {
         Text(stringResource(if (service == OnlineService.YOUTUBE) R.string.yt_guest else R.string.online_guest))
+        if (service == OnlineService.YOUTUBE) {
+            TextButton(onClick = {
+                OnlineMusic.showAccount = true
+                OnlineMusic.open(service)
+            }) { Text(stringResource(R.string.account_title)) }
+        }
         TextButton(onClick = { OnlineMusic.open(service) }) { Text(stringResource(R.string.anamp_browse, service.label)) }
     }
 }
@@ -108,6 +114,7 @@ internal object OnlineMusic {
     val sources = OnlineService.entries.map(::OnlineSource)
     var catalog by mutableStateOf<OnlineService?>(null)
     var active by mutableStateOf<OnlineBackend?>(null)
+    var showAccount by mutableStateOf(false)
     fun open(service: OnlineService) {
         if (active?.service != service) active?.hide()
         catalog = service
@@ -131,6 +138,7 @@ internal object OnlineMusic {
 
     fun dismiss() {
         active?.hide()
+        showAccount = false
         catalog = null
     }
 }
